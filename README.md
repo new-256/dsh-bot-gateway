@@ -1,14 +1,18 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.0.1-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.0.2-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
 
 把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
 在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。
 
 **NapCat 一键安装 + 全部账号设置都在网页看板完成，无需改配置文件。**
 
+> **入口已固化进 GUI**：DSH 网页界面「设置 ⚙」面板 →「**机器人网关**」分区
+> （「通用」与「模型」之间），内嵌完整看板 —— 无需记忆 URL，后端端口漂移自动跟随。
+> 备用直达：`http://127.0.0.1:<后端端口>/bot-gateway/`。
+
 > **项目特性**：零 npm 依赖（全部协议手写，仅用 node: 内建与全局 API）；
-> 源码即插件（Cordis 宿主插件，junction 挂进 dsh-home）；
+> 源码即插件（Cordis 宿主插件，junction 挂进 dsh-home，宿主 + 浏览器双半边）；
 > 7 组离线单测 + jsQR 解码回环验证。
 
 ```
@@ -25,7 +29,8 @@
 ```
 
 - **源码**：`C:\Users\lcl\Desktop\DSH\bot-gateway\`（通过 junction 挂进 `dsh-home\profiles\web\`）
-- **控制台**：http://127.0.0.1:53035/bot-gateway/ —— 每个平台一个独立设置页：
+- **控制台（主入口）**：DSH GUI「设置 ⚙」→「机器人网关」分区（推荐，端口无关）；
+  **备用直达**：`http://127.0.0.1:<后端端口>/bot-gateway/` —— 每个平台一个独立设置页：
   📊 总览（平台状态 + 任务列表）｜🐱 QQ 个人号（NapCat 安装/扫码/OneBot11）｜🤖 QQ 官方机器人｜✈️ Telegram｜🐦 飞书｜💬 钉钉｜⚙️ 通用设置（模型/任务参数）
 
 ---
@@ -179,7 +184,7 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 
 ### 7.0 项目与版本管理
 
-- **产品版本**：`index.mjs` 的 `PLUGIN_VERSION`（语义化版本，如 `0.0.1-beta`）——
+- **产品版本**：`index.mjs` 的 `PLUGIN_VERSION`（语义化版本，如 `0.0.2-beta`）——
   看板徽标 / `/api/status` / 启动日志展示；变更记录在 `CHANGELOG.md`
 - **模块缓存版本**：`index.mjs` 的 `V`（纯数字递增）—— 仅用于源码热重载的
   import 查询串，与产品版本无关
@@ -187,12 +192,42 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 - **入库范围**：源码 + 文档 + 测试；`runtime-data/`（含 token 的运行时状态）与
   `test/jsQR.cjs`（第三方测试依赖）已由 .gitignore 排除
 
-### 7.1 文件布局
+### 7.1 双半边架构（宿主 + 浏览器）
+
+插件由组合树的**两行**组成（都在 `dsh-home\profiles\web\cordis.patch.yml`）：
+
+| 行 | name | 作用 |
+|---|---|---|
+| `bot-gateway` | `./bot-gateway/index.mjs?v=N` | 宿主半边：全部适配器/NapCat 托管/看板路由。`?v=N` bump 即热重载 |
+| `bot-gateway-client` | `bot-gateway`（裸包名） | 浏览器半边载体：让 client-modules 扫描到 `dsh.client` 声明，把 `client.js` 纳入 `window.__DSH_BOOT__` 花名册，经 `/plugins/bot-gateway/client.js` 分发 |
+
+- `client.js`（浏览器 bundle）：经典脚本 + `__ModuleLoader__.load` CJS 工厂，
+  `require("react")` / slots 服务取自 shell 静态种子表；向 `settings.section`
+  插槽注册「机器人网关」分区（order=5），内容为同源 iframe 内嵌 `/bot-gateway/`
+- `client-entry.mjs`：裸包名行的宿主入口，**必须空操作**（防止同一插件被两个
+  行名加载成两份实例）
+- 解析路径：`profiles\web\node_modules\bot-gateway` junction → 本源码目录
+
+**在新机器上复现 GUI 入口**（三步）：
+```powershell
+# 1. junction：让裸包名可解析（管理员不需要，junction 无需特权）
+New-Item -ItemType Junction -Path "<dsh-home>\profiles\web\node_modules\bot-gateway" -Target "<本仓库路径>"
+# 2. profiles\web\bot-gateway junction → 本仓库（宿主半边路径行用）
+# 3. cordis.patch.yml 追加上表两行（参考仓库内 patch 片段）
+```
+宿主半边的 `node_modules\bot-gateway` junction 与 `profiles\web\bot-gateway`
+junction 指向同一源码目录 —— 改一处源码，两半边同时生效。
+
+### 7.2 文件布局
 
 ```
-index.mjs              插件入口：DEFAULTS 合并（patch.yml ← settings.json 双层）、
+index.mjs              插件入口（宿主半边）：DEFAULTS 合并（patch.yml ← settings.json 双层）、
                        reconfigure 热重配、NapCat 管理器装配、看板路由注册
-package.json           项目元信息 + 测试脚本（零 npm 依赖，type: module）
+client.js              浏览器半边 bundle：注册 DSH GUI「设置」面板的「机器人网关」
+                       分区（settings.section 插槽，同源 iframe 内嵌看板）
+client-entry.mjs       裸包名行的空操作宿主占位（见 7.1 双半边架构）
+package.json           项目元信息 + 测试脚本（零 npm 依赖，type: module，
+                       含 main/exports/dsh.client 客户端声明）
 CHANGELOG.md / SPEC.md 更新日志 / 设计规格（实现契约）
 .gitignore             排除运行时状态与第三方测试依赖
 lib/core.js            Gateway：TaskManager、命令路由、runTurn 驱动、

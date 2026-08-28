@@ -3,6 +3,22 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.0.2-beta] - 2025-08-29
+
+### 新增
+- **GUI 设置入口固化**：网关设置看板注册为 DSH GUI「设置」面板的独立分区
+  （「通用」与「模型」之间），浏览器半边经 `settings.section` 客户端插槽接入，
+  同源 iframe 内嵌 `/bot-gateway/`（相对路径，宿主端口漂移自动跟随 ——
+  不再依赖手记 URL）。新增文件：`client.js`（浏览器半边 bundle，经典脚本 +
+  `__ModuleLoader__` CJS 工厂，react/slots 取自 shell 静态种子表，中英双语
+  词典）、`client-entry.mjs`（裸包名行的空操作宿主占位，防止插件双实例）；
+  `package.json` 增加 `main`/`exports`/`dsh.client` 声明；组合树增加
+  `bot-gateway-client` 行 + `node_modules/bot-gateway` junction。
+
+### 修复
+- DSH 后端换端口重启后插件偶发未挂载（config 重载竞态）—— bump 入口 `?v`
+  即可恢复挂载；GUI 入口固化后此类端口/入口漂移不再影响可达性。
+
 ## [0.0.1-beta] - 2025-08-28
 
 首个可用里程碑（beta）。把 5 大 IM 平台接成 DSH 的远程任务入口：
