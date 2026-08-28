@@ -1,0 +1,15 @@
+# 统一换行符：仓库内 LF，检出按平台
+* text=auto
+
+*.mjs text eol=lf
+*.js text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+
+# 二进制
+*.png binary
+*.gz binary

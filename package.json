@@ -1,0 +1,25 @@
+{
+  "name": "dsh-bot-gateway",
+  "version": "0.0.1-beta",
+  "private": true,
+  "type": "module",
+  "description": "DSH Bot Gateway：QQ(NapCat/官方)/Telegram/飞书/钉钉 远程任务网关（Cordis 宿主插件源码，零 npm 依赖）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/settings-test.mjs && node test/ws-server-test.mjs && node test/adapter-test.mjs && node test/stagec-test.mjs && node test/qrcode-test.mjs && node test/qrcode-decode-test.mjs",
+    "test:smoke": "node test/smoke.mjs",
+    "test:settings": "node test/settings-test.mjs",
+    "test:ws": "node test/ws-server-test.mjs",
+    "test:adapter": "node test/adapter-test.mjs",
+    "test:stagec": "node test/stagec-test.mjs",
+    "test:qrcode": "node test/qrcode-test.mjs",
+    "test:qr-decode": "node test/qrcode-decode-test.mjs",
+    "test:wsl-slowpath": "node test/wsl-slowpath-test.mjs"
+  },
+  "repository": {
+    "type": "local",
+    "url": "file://./"
+  }
+}

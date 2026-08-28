@@ -1,0 +1,16 @@
+# 运行时产物（含 WebUI token 等敏感状态，绝不入库）
+runtime-data/
+
+# 第三方测试依赖（jsQR 1.4.0，MIT；按需下载，见 README「测试」一节）
+test/jsQR.cjs
+
+# 运行时临时样本
+*.png.tmp
+
+# Node / 编辑器
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

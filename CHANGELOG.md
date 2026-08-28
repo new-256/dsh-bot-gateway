@@ -1,0 +1,62 @@
+# 更新日志（Changelog）
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
+版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [0.0.1-beta] - 2025-08-28
+
+首个可用里程碑（beta）。把 5 大 IM 平台接成 DSH 的远程任务入口：
+在聊天软件里发消息即可创建任务 / 续聊 / 查进度 / 停止任务，任务在 DSH 会话真实执行，
+完成后回复发回聊天软件；Web GUI 侧边栏可全程围观。
+
+### 新增
+
+**平台适配器（5 平台）**
+- QQ 个人号：OneBot v11（NapCat），forward-ws 客户端 / reverse-ws 服务器双模式，
+  自动学习 selfId、CQ 码解析、@ 触发与群前缀触发
+- QQ 官方机器人：q.qq.com WebSocket 网关 + REST 被动回复（msg_seq 递增、5 分钟/5 条窗口）、
+  AccessToken 自动刷新（120s 预刷新 + 401 强制）、沙箱环境支持
+- Telegram：Bot API long polling（offset 持久化、getUpdates 自动纠正）
+- 飞书：长连接模式（自实现 protobuf Frame 编解码 + TLS 心跳）
+- 钉钉：Stream 模式（注册 topic、事件路由、回执）
+
+**NapCat 一键安装与托管（三种运行模式）**
+- `wsl`（默认，推荐）：把官方 mlikiowa/napcat-docker 镜像导入为 Windows 内置 WSL2
+  发行版并全程托管 —— **免安装 Docker Desktop**；本机已有镜像时 docker export 零下载快路径，
+  无 Docker 时经 Alpine 构建器从 Docker Hub 直拉镜像层合并（慢路径）
+- `docker`：官方镜像 + docker pull/start/stop，崩溃自动重启，Docker Desktop 自动拉起
+- `windows`（实验性）：自包含 Node 包（上游缺 DLL，不推荐）
+- WSL2 localhost 转发中继不可靠问题的根治：网关直连 WSL 虚拟机 IP（30s 缓存动态解析，
+  重连自适应），彻底消除 WS 1006 断连
+- docker→wsl 模式迁移：启动时自动停旧容器释放端口
+
+**Web 管理看板（/bot-gateway/）**
+- 每平台独立设置页（导航 + hash 路由记忆），分视图部分保存（服务端深合并，
+  保存 Telegram 不影响 QQ 配置）
+- QQ 官方机器人「扫码绑定」卡片：官方 API 拉取机器人身份（名称/头像）+
+  本地渲染「添加到群」二维码
+- QQ 个人号扫码登录卡片：NapCat 登录链接本地渲染为二维码（修复中继转发 HTML 的老 bug）、
+  快速登录（登录态持久化 + autoLoginAccount 自动回写）
+- NapCat 安装进度条（镜像分层/字节级）、启停控制、总览仪表盘（3s 轮询）
+- 三层安全防护：Loopback 校验 + Host 端口比对 + CSRF（Sec-Fetch-Site）
+
+**核心能力**
+- 任务全生命周期：创建 / 续聊（会话粘滞）/ 进度推送 / 停止 / 超时
+- settings.json 持久化 + 运行时热生效（reconfigure：旧适配器卸载 → 新配置装配，
+  NapCat 进程不受影响）
+- 自包含 QR 生成器（零依赖）：GF(256) Reed-Solomon 纠错（EC-M）、8 掩码惩罚评分选优、
+  PNG 编码（Node 内置 zlib）；jsQR 回归测试全绿（含 UTF-8 中文）
+- 零 npm 依赖：全部协议手写，仅用 node: 内建与全局 API（WS 服务器、protobuf、PNG、QR）
+
+### 修复（开发过程中定位的关键缺陷）
+- QR 格式信息位序（对照 jsQR 解码器逐位验证）与 RS 生成多项式系数错位
+- NapCat 新版双协议鉴权（legacy token / hashed sha256(token+".napcat")）自动兼容
+- WSL2 localhost 端口转发静默失效 → 虚拟机 IP 直连
+- 扫码登录二维码中继把登录链接的说明页 HTML 当图片转发（从未真正可扫）
+
+### 已知限制
+- Windows 原生模式依赖的 NapCat.Shell.Windows.Node.zip 缺 crypto.dll/ssl.dll（上游问题）
+- QQ 官方机器人被动回复受官方 5 分钟/5 条窗口限制
+- wsl 模式要求 Windows 10/11 且启用 WSL2（`wsl --install`）
+
+[0.0.1-beta]: https://example.com/local-repo/tags/v0.0.1-beta

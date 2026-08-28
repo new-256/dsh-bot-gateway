@@ -1,0 +1,265 @@
+# DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
+
+**版本：`0.0.1-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+
+把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
+在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。
+
+**NapCat 一键安装 + 全部账号设置都在网页看板完成，无需改配置文件。**
+
+> **项目特性**：零 npm 依赖（全部协议手写，仅用 node: 内建与全局 API）；
+> 源码即插件（Cordis 宿主插件，junction 挂进 dsh-home）；
+> 7 组离线单测 + jsQR 解码回环验证。
+
+```
+┌─────────────┐   OneBot v11 WS    ┌──────────────────────────────────┐
+│  NapCat/QQ  │◄──────────────────►│  bot-gateway (DSH 宿主插件)      │
+│  Telegram   │   TG Long Poll     │   ├─ 命令路由 /new /status /stop │
+│  飞书       │   飞书长连接 WS     │   ├─ TaskManager + state.json   │
+│  钉钉       │   钉钉 Stream WS   │   └─ agents.create + preset 挂载 │
+└─────────────┘                    └──────────────┬───────────────────┘
+        ▲                                          │ followup / whenIdle
+        │ NapCat WSL 发行版（官方镜像，            ▼
+        │ 自带完整 Linux QQ，插件一键安装托管）  DSH Agent（工具齐全、会话持久化、
+                                                  独立工作目录，权限继承宿主）
+```
+
+- **源码**：`C:\Users\lcl\Desktop\DSH\bot-gateway\`（通过 junction 挂进 `dsh-home\profiles\web\`）
+- **控制台**：http://127.0.0.1:53035/bot-gateway/ —— 每个平台一个独立设置页：
+  📊 总览（平台状态 + 任务列表）｜🐱 QQ 个人号（NapCat 安装/扫码/OneBot11）｜🤖 QQ 官方机器人｜✈️ Telegram｜🐦 飞书｜💬 钉钉｜⚙️ 通用设置（模型/任务参数）
+
+---
+
+## 一、支持的平台
+
+| 平台 | 协议 | 模式 | 扫码 |
+|---|---|---|---|
+| QQ（NapCat） | OneBot v11 | 正向 WS（我们连 NapCat）/ 反向 WS（NapCat 连我们） | ✅ 看板扫码中继 |
+| QQ 官方机器人 | QQ Bot WebSocket | 官方 wss 网关 + 被动回复 | —（后台配置） |
+| Telegram | Bot API | 长轮询 getUpdates | —（@BotFather 建 bot） |
+| 飞书 | 长连接 | 官方 callback/ws（protobuf 帧） | —（开放平台配置） |
+| 钉钉 | Stream Mode | 官方 gateway/connections/open | —（开发者后台配置） |
+
+---
+
+## 二、快速开始（QQ · 全程网页操作）
+
+### 0. 前置：无（WSL2 为 Windows 内置组件）
+
+NapCat 部署默认采用 **wsl 模式**：插件把官方 `mlikiowa/napcat-docker` 镜像（自带完整 Linux QQ
+与 NapCat）导入为 Windows 内置的 **WSL2 发行版**并全程托管 —— **无需安装 Docker Desktop 或任何
+第三方软件**。
+
+- 本机已有 Docker 镜像：安装时直接 `docker export` 复用，**零下载**（约 40 秒完成迁移）
+- 本机没有 Docker：插件经 Alpine 构建器从 Docker Hub 直拉镜像层并在本地合并成发行版
+- 前置条件仅有 WSL2（Win10/11 内置；若未启用：管理员 PowerShell 运行 `wsl --install` 并重启）
+
+> 备选 **docker 模式**：本机已装 Docker Desktop 时可切换（安装 = docker pull，崩溃自动重启）。
+> 历史说明：曾尝试 NapCat.Shell.Windows.Node.zip（自包含 node.exe + QQNT 核心），
+> 但上游 v4.18.19 该包缺少 wrapper.node 依赖的 `crypto.dll`/`ssl.dll`（这两个文件只在
+> QQ 官方安装包内，且腾讯 CDN 对该包做了地域封锁），本机无法补齐 —— 已弃用。
+
+### 1. 一键安装 NapCat（网页）
+
+1. 打开 http://127.0.0.1:53035/bot-gateway/
+2. 在「🐱 NapCatQQ 进程托管中心」卡片点击 **🚀 一键安装 NapCat (WSL2 内置运行，免 Docker)**
+3. 等待进度条走完（首次约 1.5GB 下载；本机有 Docker 镜像则秒装），发行版自动启动
+
+插件自动完成：获取镜像 rootfs → `wsl --import` 导入发行版 → 生成 `webui.json`（随机 token）
++ `onebot11.json`（WS 服务器 3001）并同步进发行版 → 启动常驻托管进程（entrypoint.sh →
+Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（OneBot WS）与 `6099`（WebUI），
+适配器无感知。从 docker 模式切换过来时，旧容器会自动停止释放端口。
+
+### 2. 扫码登录
+
+1. 看板「扫码登录」卡片显示实时二维码（插件把 NapCat 返回的 `txz.qq.com` 登录链接
+   **本地渲染为 QR 图片** —— 该链接是给手机 QQ 扫的，浏览器打开只是说明页）
+2. 手机 QQ 扫码 → 卡片变绿即登录成功（登录态持久化在发行版 VHD，重启后可「快速登录」免扫码）
+
+### 3. 设置允许的 QQ 号（安全闸门！）
+
+1. 切换到「🐱 QQ 个人号」页（顶部导航切换；URL hash 自动记忆，如 `#/napcat`）
+2. 「允许用户 (allowUsers)」填你自己的 QQ 号（每行或逗号分隔）
+3. 点 **💾 保存 QQ 个人号设置** —— 立即热生效，无需重启
+
+> 不知道自己的 QQ 号？先随便发条消息给机器人，未授权回复会把你的用户标识原样告诉你，
+> 再回来填上。`allowUsers` 留空 = 拒绝所有人。
+
+### 4. 发消息试一试
+
+手机 QQ 私聊机器人（或群里 @机器人）：
+
+```
+/new 帮我在桌面上创建一个 notes.txt，内容写"远程任务测试"
+```
+
+几秒后机器人回复「▶️ [xxxx] 开始执行…」，任务完成后回报结果。
+
+> 任务模型默认 `agentrouter/glm-5.3`，可在设置页「任务模型」里改。
+
+---
+
+## 三、其他平台配置（每平台一个独立设置页）
+
+### QQ 官方机器人（q.qq.com 注册）
+「🤖 QQ 官方机器人」页填 `appId` + `clientSecret`，勾选启用，保存即连。页面顶部的**扫码绑定卡片**
+自动从官方 API 拉取机器人信息（名称/头像）并本地生成**添加到群二维码** —— 手机 QQ 扫码即可把机器人
+加进你的群（无需手动复制链接）。官方机器人要求被动回复（收到消息 5 分钟内、最多 5 条），网关已自动
+处理 msg_seq 递增。群里使用需要开启「机器人可以被@」。未上架的机器人可在控制台沙箱配置添加测试人员。
+
+### Telegram
+@BotFather 创建 bot 拿 token；`allowUsers` 填你的数字 user id（给 @userinfobot 发消息可查）。
+大陆网络可设 `apiBase` 指向自建反代。
+
+### 飞书（open.feishu.cn 创建企业自建应用）
+开放平台 → 事件与回调 → 选择「使用长连接接收事件」，订阅 `im.message.receive_v1`，
+权限开 `im:message`、`im:message:send_as_bot`。
+
+### 钉钉（open-dev.dingtalk.com 创建应用 + 机器人）
+开发者后台 → 机器人配置 → 消息接收模式选 **Stream 模式**，无需公网 IP。
+
+### 设置存储与生效
+所有网页设置持久化在 `<dsh-home>\bot-gateway\settings.json`（原子写盘），**每页独立保存**
+（服务端深合并部分配置，互不影响其他平台），保存即触发 **reconfigure 热生效**：
+旧适配器卸载 → 新配置装配，NapCat 进程/容器不受影响。`cordis.patch.yml` 里只剩安装路径类配置，无需再改。
+
+---
+
+## 四、命令参考
+
+| 命令 | 说明 |
+|---|---|
+| `/new <描述> [--cwd <绝对路径>]` | 创建新任务（不指定 cwd 时在任务专属目录里工作） |
+| `/status [taskId]` | 查看任务实时状态（正在调什么工具、第几轮等） |
+| `/list` | 列出本聊天最近 10 个任务 |
+| `/stop [taskId]` | 停止运行中的任务 |
+| `/switch <taskId>` | 切换本聊天的活跃任务 |
+| `/cwd <绝对路径 \| reset>` | 设置 / 重置本聊天的默认工作目录 |
+| `/help` | 命令帮助 |
+| （直接发文本） | 无活跃任务时自动当新任务；有任务时作为追加指令排队 |
+
+任务运行时每 3 分钟自动推送一条进度（设置页可调）。
+
+**工作目录规则**（默认）：
+`<dsh-home>\bot-gateway\tasks\<日期>-<任务id>-<标题slug>\`，互不污染；
+用 `--cwd` 或 `/cwd` 可显式指定任意目录。
+
+---
+
+## 五、安全须知（务必阅读）
+
+1. **远程任务继承宿主全部权限**。当前宿主是 `danger-full-access`（完整读写、任意命令），
+   远程任务同样拥有。`allowUsers` 是唯一闸门 —— **只加自己的账号**。
+2. 群聊默认需要 @机器人 才响应（`groupTrigger: mention`），且可再加 `allowGroups` 白名单限定群号。
+3. 状态看板只监听本机回环（127.0.0.1），并有 Host/CSRF 校验，外网访问不到。
+4. NapCat 容器端口（3001/6099）只映射到 127.0.0.1，容器内配置强制 `0.0.0.0` 仅服务于端口映射。
+5. `state.json`（任务注册表）与任务工作区都在 `dsh-home\bot-gateway\` 下，删除该目录即清空所有远程任务痕迹。
+
+---
+
+## 六、改代码 & 热重载
+
+**改 `cordis.patch.yml` 里的 config**：保存即自动热重载，无需动版本号。
+
+**看板设置页改配置**：保存即 reconfigure 热生效（推荐方式）。
+
+**改 `.mjs` 源码**：Node ESM 模块缓存按「URL + query」键控，必须全局 bump 版本号绕开缓存：
+
+1. 把 `index.mjs` 的 `const V = 'N'` 改为 `N+1`
+2. 把 `lib/*.js`、`lib/adapters/*.js` 里所有 `?v=N` 改为 `?v=N+1`
+3. 把 `cordis.patch.yml` 里入口 `./bot-gateway/index.mjs?v=M` 改为 `?v=M+1`
+4. 等 5~10 秒（看板右上角版本号 / `api/status` 的 `pluginVersion` 变化即为生效）
+
+诊断利器：`<dsh-home>\bot-gateway\debug.log` 记录 agent 挂载、每轮事件数、被循环吞掉的
+`agent/error`——排查"任务没反应"先看它。
+
+---
+
+## 七、架构与扩展性
+
+### 7.0 项目与版本管理
+
+- **产品版本**：`index.mjs` 的 `PLUGIN_VERSION`（语义化版本，如 `0.0.1-beta`）——
+  看板徽标 / `/api/status` / 启动日志展示；变更记录在 `CHANGELOG.md`
+- **模块缓存版本**：`index.mjs` 的 `V`（纯数字递增）—— 仅用于源码热重载的
+  import 查询串，与产品版本无关
+- **测试**：`npm test` 跑全部 7 组离线套件（脚本清单见 package.json）
+- **入库范围**：源码 + 文档 + 测试；`runtime-data/`（含 token 的运行时状态）与
+  `test/jsQR.cjs`（第三方测试依赖）已由 .gitignore 排除
+
+### 7.1 文件布局
+
+```
+index.mjs              插件入口：DEFAULTS 合并（patch.yml ← settings.json 双层）、
+                       reconfigure 热重配、NapCat 管理器装配、看板路由注册
+package.json           项目元信息 + 测试脚本（零 npm 依赖，type: module）
+CHANGELOG.md / SPEC.md 更新日志 / 设计规格（实现契约）
+.gitignore             排除运行时状态与第三方测试依赖
+lib/core.js            Gateway：TaskManager、命令路由、runTurn 驱动、
+                       session/event 进度通知、state.json 持久化与重启恢复
+lib/util.js            日志、退避重连、消息分块、makeUserMessage、RFC6455 WS 服务器
+lib/settings.js        SettingsStore：settings.json 原子读写（tmp+rename）与深合并
+lib/napcat-process.js  NapCat 一键安装与托管：wsl 模式（镜像 rootfs → WSL2 发行版，
+                       docker export 快路径 / Docker Hub 直拉慢路径，常驻 wsl.exe 托管）
+                       + docker 模式（pull/run/start/stop）+ windows 模式（实验性）
+lib/napcat.js          NapCat WebAPI 客户端（扫码中继；自动兼容新旧两代鉴权：
+                       旧版 {token} 明文 / 新版 {hash: sha256(token+".napcat")}）
+lib/webui.js           WebUI 服务端：路由挂载（HTML 外壳 + app.js + 12 个 API），
+                       三层安全校验：回环 + Host端口 + CSRF；QQ 官方机器人信息/
+                       绑定二维码代理（60s 缓存）
+lib/qrcode.js          自包含 QR Code 生成器（无第三方依赖）：GF(256) Reed-Solomon、
+                       掩码惩罚评分自动选优、PNG 编码（Node 内置 zlib）；
+                       V1-V6 / EC-M，最长 106 字节
+lib/webui-app.js       前端应用（独立脚本文件）：每平台独立设置页 + hash 路由 +
+                       分视图部分保存（深合并）；独立文件规避模板字符串嵌套转义问题
+lib/pb.js              飞书 pbbp2.Frame protobuf 编解码
+lib/adapters/*.js      5 个平台适配器，统一工厂签名：
+                       createAdapter(kind, adapterConfig, deps) →
+                         { kind, start(), stop(), status(), sendText(chatTarget, text) }
+```
+
+**加新平台**只需三步：
+1. 新建 `lib/adapters/<platform>.js`，实现 `createAdapter` 工厂签名（收消息 → 调
+   `deps.core.onMessage({ adapter, chatId, userId, text, isGroup, reply })`，
+   `reply` 是回发函数；发送 → 实现 `sendText`）
+2. 在 `index.mjs` 的 `DEFAULTS.adapters` 加默认配置 + 装配注册 + 设置页加表单
+3. bump 版本号（见上节）
+
+**DSH 侧接入要点**（对齐 `dsh-host-apiproxy` 的 `ensureSession` 模式）：
+`agents.get(sessionId)` 活跃复用 → 持久化命中走 `agents.resume` → 全新会话走
+`agents.create`（**绝不能**先 `sessions.create` 再 `agents.create`，会撞 "already exists"）。
+创建时必须传 `setup: (agentCtx) => presets.mount(agentCtx, presetId)` 挂载工具集，
+否则模型没有任何工具、只会空谈；setup 返回值必须是 `undefined`。
+
+---
+
+## 八、测试
+
+```powershell
+cd C:\Users\lcl\Desktop\DSH\bot-gateway
+npm test                    # 或逐个执行：
+node test\smoke.mjs          # 冒烟：工具函数、配置合并、命令解析
+node test\settings-test.mjs  # SettingsStore 深合并/原子写盘、NapCat 配置生成（docker+windows）、reconfigure 流程
+node test\ws-server-test.mjs # RFC6455 WS 服务器（分片/ping/close）
+node test\adapter-test.mjs   # 5 适配器协议与事件链
+node test\stagec-test.mjs    # protobuf 编解码 + 飞书/钉钉适配器
+node test\qrcode-test.mjs    # QR 生成器结构自检（定位/时序/暗模块/比例）
+node test\qrcode-decode-test.mjs # QR 生成↔jsQR 解码回环（含 UTF-8 中文）
+node test\wsl-slowpath-test.mjs # WSL 慢路径端到端：Alpine 构建器直拉 Docker Hub 镜像（需 WSL2）
+# 端到端（需 DSH Desktop 运行中；起 Mock NapCat 推 /new 任务并断言完成回复）：
+node test\mock-onebot-server.mjs --expect-v=<当前V> --port=3999 --wait-ms=300000
+```
+
+> **第三方测试依赖**：`qrcode-decode-test` 依赖 jsQR 1.4.0（MIT）作为解码预言机，
+> 该文件不随仓库分发（.gitignore 已排除），首次运行前获取：
+> ```powershell
+> curl.exe -sL -o test\jsQR.cjs https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js
+> ```
+> 缺失时该测试自动跳过（退出码 0），不影响其余套件。
+
+> e2e 用独立端口（如 3999）避开真实 NapCat 容器占用的 3001；测试前先通过看板设置页把
+> OneBot11 url 临时切到 `ws://127.0.0.1:3999`（顺手实测 reconfigure 热切换），测完切回。
+
+测试辅助工具：`test\inspect-session.mjs <关键词>`（查任务会话）、
+`test\zcat-session.mjs <journal.zstd>`（多帧 zstd 解压会话日志）、
+`test\ws-probe.mjs <ws-url>`（WS 连通性探测）、`test\pe-imports.mjs <dll>`（PE 导入表解析）。
