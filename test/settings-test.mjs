@@ -170,6 +170,17 @@ await runAsyncTest('reconfigure 运行时热生效全流程', async () => {
       return null;
     },
     on() { return () => {}; },
+    // 模拟 cordis ctx.inject(deps, callback)：依赖就绪则立即以子上下文执行回调
+    inject(deps, callback) {
+      const ready = deps.every((dep) => mockCtx.get(dep) !== null && mockCtx.get(dep) !== undefined);
+      if (ready) {
+        callback({
+          get: (name) => mockCtx.get(name),
+          effect(fn) { return mockCtx.effect(fn); }
+        });
+      }
+      return { dispose() {} };
+    },
     effect(fn) {
       const cleanup = fn();
       if (typeof cleanup === 'function') pluginDisposers.push(cleanup);

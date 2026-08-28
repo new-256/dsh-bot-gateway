@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.0.2-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.0.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
 
 把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
 在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。
@@ -194,11 +194,14 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 
 ### 7.1 双半边架构（宿主 + 浏览器）
 
-插件由组合树的**两行**组成（都在 `dsh-home\profiles\web\cordis.patch.yml`）：
+插件由组合树的**两行**组成（都在 **`<dsh-home>\cordis.patch.yml` 机器级补丁层** ——
+注意不是 `profiles\web\cordis.patch.yml`：DSH Desktop 桌面壳在后端启动失败时会把
+整个 profiles 目录隔离为 `profiles.broken-<时间戳>` 并重建，profile 级补丁会随之丢失；
+机器级补丁不受影响，重启后始终生效）：
 
 | 行 | name | 作用 |
 |---|---|---|
-| `bot-gateway` | `./bot-gateway/index.mjs?v=N` | 宿主半边：全部适配器/NapCat 托管/看板路由。`?v=N` bump 即热重载 |
+| `bot-gateway` | `file:///C:/.../bot-gateway/index.mjs?v=N` | 宿主半边：全部适配器/NapCat 托管/看板路由。`?v=N` bump 即热重载 |
 | `bot-gateway-client` | `bot-gateway`（裸包名） | 浏览器半边载体：让 client-modules 扫描到 `dsh.client` 声明，把 `client.js` 纳入 `window.__DSH_BOOT__` 花名册，经 `/plugins/bot-gateway/client.js` 分发 |
 
 - `client.js`（浏览器 bundle）：经典脚本 + `__ModuleLoader__.load` CJS 工厂，
@@ -206,17 +209,22 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
   插槽注册「机器人网关」分区（order=5），内容为同源 iframe 内嵌 `/bot-gateway/`
 - `client-entry.mjs`：裸包名行的宿主入口，**必须空操作**（防止同一插件被两个
   行名加载成两份实例）
-- 解析路径：`profiles\web\node_modules\bot-gateway` junction → 本源码目录
+- 解析路径：`<dsh-home>\node_modules\bot-gateway` junction → 本源码目录
+- **启动自检日志**：每次挂载/卸载/挂路由写入 `<dsh-home>\bot-gateway\boot.log`
+  （后端 stderr 对桌面用户不可见；启动后若看板 404，先看这个文件定位）
 
-**在新机器上复现 GUI 入口**（三步）：
+**在新机器上复现**（三步，junction 无需管理员权限）：
 ```powershell
-# 1. junction：让裸包名可解析（管理员不需要，junction 无需特权）
-New-Item -ItemType Junction -Path "<dsh-home>\profiles\web\node_modules\bot-gateway" -Target "<本仓库路径>"
-# 2. profiles\web\bot-gateway junction → 本仓库（宿主半边路径行用）
-# 3. cordis.patch.yml 追加上表两行（参考仓库内 patch 片段）
+# 1. 裸包名解析：机器级 node_modules junction
+New-Item -ItemType Junction -Path "<dsh-home>\node_modules\bot-gateway" -Target "<本仓库路径>"
+# 2. <dsh-home>\cordis.patch.yml 追加上表两行（宿主行用 file:/// URL 指向 index.mjs）
+# 3. 改源码后热重载：bump 机器级 patch 里宿主行的 ?v=N（浏览器半边刷新页面即生效）
 ```
-宿主半边的 `node_modules\bot-gateway` junction 与 `profiles\web\bot-gateway`
-junction 指向同一源码目录 —— 改一处源码，两半边同时生效。
+
+**启动可靠性（0.0.3-beta 关键修复）**：看板路由用 `ctx.inject(['webServer'], …)`
+子纤维注册 —— webServer 是异步就绪的服务（listen + webStartup 依赖链），启动竞态下
+可能晚于本插件 apply；旧实现一次性 `ctx.get` 会永远错过并静默禁用看板（表现为
+重启后 `/bot-gateway/` 404 空白页、设置分区 iframe 空白）。子纤维保证服务出现即挂载。
 
 ### 7.2 文件布局
 

@@ -3,6 +3,25 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.0.3-beta] - 2025-08-29
+
+### 修复（启动可靠性 —— 「跟随 DSH 启动」根治）
+- **启动竞态导致看板 404 空白页**：webServer 是异步就绪的服务（listen 绑定 +
+  注入 webStartup 依赖链），启动时可能晚于本插件 apply；旧实现用一次性
+  `ctx.get('webServer')` 探测，错过即**永远静默禁用看板**（/bot-gateway/ 404、
+  设置分区 iframe 空白、重启后偶发不挂载）。改用 `ctx.inject(['webServer'], …)`
+  子纤维注册路由 —— 服务出现即挂载；无 inject 能力的宿主退回一次性探测兜底。
+- **启动自检日志**：挂载/卸载/挂路由/启动失败写入 `<dsh-home>\bot-gateway\boot.log`
+  （后端 stderr 对桌面用户不可见，此前启动失败无从诊断；超 256KB 自动重写）。
+
+### 变更（安装位置迁移 —— 由凌晨的机器事件触发）
+- 组合行从 `profiles\web\cordis.patch.yml` 迁至 **`<dsh-home>\cordis.patch.yml`
+  机器级补丁层**：DSH Desktop 桌面壳在后端启动失败时会把整个 profiles 目录隔离为
+  `profiles.broken-<时间戳>` 并重建（本机 2026-08-29 6:55 与 7:02 各发生一次，
+  profile 级行/junction 全部丢失）；机器级补丁不受隔离影响。宿主行改用
+  `file:///` 绝对 URL，裸包名经 `<dsh-home>\node_modules\bot-gateway` junction 解析。
+- README 7.1 章节重写：机器级补丁层 + 新机器复现三步 + 启动可靠性说明。
+
 ## [0.0.2-beta] - 2025-08-29
 
 ### 新增

@@ -14,7 +14,7 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；变更记录见 CHANGELOG.md） */
-const PLUGIN_VERSION = '0.0.2-beta';
+const PLUGIN_VERSION = '0.0.3-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
 const V = '19';
@@ -32,6 +32,7 @@ const { SettingsStore, deepMerge } = await import(`./lib/settings.js?v=${V}`);
 const { createNapCatProcessManager } = await import(`./lib/napcat-process.js?v=${V}`);
 import { resolve, dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
+import { appendFile, writeFile, stat } from 'node:fs/promises';
 
 export const name = 'bot-gateway';
 
@@ -233,6 +234,19 @@ export function apply(ctx, rawConfig) {
   const log = createLogger('plugin');
   log.info(`正在挂载 DSH Bot Gateway 插件 (v${PLUGIN_VERSION})...`);
 
+  // 0. 启动自检日志：后端 stderr 对桌面用户不可见，启动竞态/失败落盘可诊断
+  //    （写入 <settingsPath 目录>/boot.log，超过 256KB 自动重写）
+  const bootLogPath = join(dirname(String(rawConfig?.settingsPath || DEFAULTS.settingsPath)), 'boot.log');
+  const bootLog = async (msg) => {
+    try {
+      const line = `[${new Date().toISOString()}] [v${PLUGIN_VERSION}] ${msg}\n`;
+      const st = await stat(bootLogPath).catch(() => null);
+      if (st && st.size > 262144) await writeFile(bootLogPath, line, 'utf8');
+      else await appendFile(bootLogPath, line, 'utf8');
+    } catch {}
+  };
+  bootLog('插件挂载开始');
+
   // 1. 创建 SettingsStore
   const settingsStore = new SettingsStore({
     settingsPath: rawConfig?.settingsPath || DEFAULTS.settingsPath
@@ -275,10 +289,19 @@ export function apply(ctx, rawConfig) {
     log.info('🎉 运行时热生效 (reconfigure) 已成功完成！');
   };
 
-  // 4. webui 路由注册 (只注册一次)
-  const webServer = ctx.get('webServer');
-  if (webServer && typeof webServer.register === 'function') {
-    log.info('探查到 webServer 服务，挂载 /bot-gateway/ 路由看板');
+  // 4. webui 路由注册（服务就绪驱动）
+  // webServer 是异步就绪的服务（listen 绑定 + 注入 webStartup 依赖链）：启动竞态下
+  // 可能晚于本插件 apply —— 一次性 ctx.get 会永远错过并静默禁用看板（表现为
+  // /bot-gateway/ 404 空白页、重启后偶发不挂载）。改用 ctx.inject 子纤维：
+  // 服务出现即挂路由；适配器装配不受影响（无 webServer 的 profile 仅看板降级）。
+  const mountWebuiRoutes = (webCtx) => {
+    const webServer = webCtx.get('webServer');
+    if (!webServer || typeof webServer.register !== 'function') {
+      log.warn('webServer 服务缺少 register 方法，跳过看板路由');
+      return;
+    }
+    log.info('webServer 服务就绪，挂载 /bot-gateway/ 路由看板');
+    bootLog('webServer 就绪，/bot-gateway/ 路由已挂载');
 
     // NapCatClient 按配置缓存复用（避免每次状态轮询都新建实例重复登录 WebUI）
     let cachedClient = null;
@@ -327,15 +350,20 @@ export function apply(ctx, rawConfig) {
       },
     });
 
-    ctx.effect(() => {
+    webCtx.effect(() => {
       return webServer.register({
         kind: 'prefix',
         path: '/bot-gateway',
         handler,
       });
     }, 'bot-gateway: webui route');
+  };
+
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], mountWebuiRoutes);
   } else {
-    log.warn('未探查到 webServer 服务，降级运行：禁用状态页看板');
+    // 宿主过旧或测试 mock 无 inject 能力：一次性探测兜底（无法等晚就绪的服务）
+    mountWebuiRoutes(ctx);
   }
 
   // 5. 异步启动全流程
@@ -367,14 +395,17 @@ export function apply(ctx, rawConfig) {
 
       controller = await mountAdapters(ctx, currentConfig, log, napcatProc);
       log.info('DSH Bot Gateway 插件启动完毕 (5 平台 + NapCat 托管 + Settings 热生效)');
+      bootLog(`启动完毕：适配器已装配（mode=${currentConfig.napcat?.mode || 'wsl'}, autoStart=${currentConfig.napcat?.autoStart ? 'on' : 'off'}）`);
     } catch (e) {
       log.error('插件启动失败:', e);
+      bootLog(`启动失败: ${e?.stack || e}`);
     }
   })();
 
   // 6. 声明对称清理 Disposer
   ctx.effect(() => async () => {
     log.info('清理 bot-gateway 插件句柄、适配器与 NapCat 托管进程...');
+    bootLog('插件卸载（fiber 清理）');
     try {
       if (controller) {
         await controller.dispose();
