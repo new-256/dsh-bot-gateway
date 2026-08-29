@@ -24,6 +24,8 @@ async function runSmokeTest() {
   let lastSentMsg = '';
   // 故障注入：create 对该 sessionId 抛一次 "already exists"（模拟 sessions store 残留条目）
   let createFailFirstSessionId = null;
+  // sessionTitle 服务记录：rename 调用历史（断言钉住标题）
+  const titleRenames = [];
 
   // 1. 构造 Mock Cordis ctx 容器
   const eventListeners = new Set();
@@ -76,6 +78,18 @@ async function runSmokeTest() {
       if (name === 'agentDefaultModel') {
         return {
           currentSelection() { return { provider: 'mock-provider', model: 'mock-model' }; }
+        };
+      }
+      if (name === 'sessionTitle') {
+        return {
+          get(session) {
+            const last = titleRenames.filter((r) => r.sessionId === session.id).at(-1);
+            return last ? { title: last.title, source: { kind: 'user' } } : undefined;
+          },
+          rename(session, title) {
+            titleRenames.push({ sessionId: session.id, title });
+            return { title, source: { kind: 'user' } };
+          }
         };
       }
       return undefined;
@@ -172,6 +186,16 @@ async function runSmokeTest() {
   }
   console.log(`  ✅ /new 任务创建成功, TaskId = ${activeTaskId}, chatTarget 正确记录为 group:88888`);
 
+  // 粘性会话 + 标题钉住断言
+  const chatInfo = gateway.chats.get(chatKey);
+  if (chatInfo?.sessionId !== taskObj.sessionId) {
+    throw new Error(`粘性会话断言失败: chat.sessionId(${chatInfo?.sessionId}) !== task.sessionId(${taskObj.sessionId})`);
+  }
+  if (!titleRenames.some((r) => r.sessionId === taskObj.sessionId && r.title === 'QQ-群组-88888-远程会话')) {
+    throw new Error(`标题钉住断言失败: ${JSON.stringify(titleRenames)}`);
+  }
+  console.log(`  ✅ 账号粘性会话与标题钉住: ${taskObj.sessionId.slice(0, 8)}… → QQ-群组-88888-远程会话`);
+
   // --- 测试用例 4: 定时进度通知防刷屏与 chatTarget 匹配 ---
   console.log('[smoke-test] 测试 4: 定时进度通知只发送 1 次 (防刷屏)');
   taskObj.status = 'running';
@@ -247,7 +271,11 @@ async function runSmokeTest() {
   if (gateway.tasksBySession.get(zombieSessionId) === taskObj) {
     throw new Error('测试 8 失败: 旧 sessionId 仍映射到该任务');
   }
-  console.log(`  ✅ already exists 自愈成功: ${zombieSessionId.slice(0, 8)}… → ${taskObj.sessionId.slice(0, 8)}…`);
+  const chatAfterHeal = gateway.chats.get('onebot11:88888');
+  if (chatAfterHeal?.sessionId !== taskObj.sessionId) {
+    throw new Error('测试 8 失败: 自愈换新会话后 chat.sessionId 未同步');
+  }
+  console.log(`  ✅ already exists 自愈成功: ${zombieSessionId.slice(0, 8)}… → ${taskObj.sessionId.slice(0, 8)}…（chat 粘性记录已同步）`);
 
   // --- 测试用例 6: /stop 命令 ---
   console.log('[smoke-test] 测试 6: /stop 命令');
@@ -267,6 +295,38 @@ async function runSmokeTest() {
   }
   console.log('  ✅ /stop 命令成功');
 
+  // --- 测试用例 9: 账号粘性会话 —— 二次 /new 沿用同一 DSH 会话与工作区 ---
+  console.log('[smoke-test] 测试 9: 账号粘性会话（/new 沿用同一会话）');
+  const stickySessionId = taskObj.sessionId;
+  const stickyWorkspace = gateway.chats.get('onebot11:88888')?.workspaceDir;
+  const renameCountBefore = titleRenames.filter((r) => r.sessionId === stickySessionId).length;
+
+  await gateway.onMessage({
+    adapter: 'onebot11',
+    chatId: '88888',
+    userId: '10001',
+    text: '/new 同群第二个任务',
+    isGroup: true,
+    reply: mockReply
+  });
+
+  const secondTaskId = gateway.chats.get('onebot11:88888')?.activeTaskId;
+  const secondTask = gateway.tasks.get(secondTaskId);
+  if (!secondTask) {
+    throw new Error('测试 9 失败: 第二个任务未创建');
+  }
+  if (secondTask.sessionId !== stickySessionId) {
+    throw new Error(`测试 9 失败: 二次 /new 应沿用粘性会话 ${stickySessionId}，实际 ${secondTask.sessionId}`);
+  }
+  if (secondTask.workspaceDir !== stickyWorkspace) {
+    throw new Error(`测试 9 失败: 工作区应随会话粘住 ${stickyWorkspace}，实际 ${secondTask.workspaceDir}`);
+  }
+  const renameCountAfter = titleRenames.filter((r) => r.sessionId === stickySessionId).length;
+  if (renameCountAfter !== renameCountBefore) {
+    throw new Error('测试 9 失败: 标题已钉住（user 来源）时不应重复 rename');
+  }
+  console.log(`  ✅ 账号粘性会话: 二次 /new 沿用 ${stickySessionId.slice(0, 8)}… 与同一工作区，标题不重复钉`);
+
   // --- 测试用例 7: state.json 落盘与重载 ---
   console.log('[smoke-test] 测试 7: 持久化写盘与重启重载');
   await gateway.saveStateNow();
@@ -285,7 +345,11 @@ async function runSmokeTest() {
   if (restoredTask.chatTarget?.type !== 'group' || restoredTask.chatTarget?.id !== '88888') {
     throw new Error('测试 7 失败: 恢复后的 Task chatTarget 不匹配');
   }
-  console.log('  ✅ state.json 持久化与恢复测试成功');
+  const restoredChat = newGateway.chats.get('onebot11:88888');
+  if (restoredChat?.sessionId !== stickySessionId) {
+    throw new Error(`测试 7 失败: 恢复后的 chat 粘性会话不匹配: ${restoredChat?.sessionId}`);
+  }
+  console.log('  ✅ state.json 持久化与恢复测试成功（含粘性会话）');
 
   // 清理
   await gateway.dispose();

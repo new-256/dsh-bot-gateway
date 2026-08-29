@@ -3,6 +3,31 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.0.5-beta] - 2025-08-29
+
+### 新增（账号粘性会话 + 标题钉住）
+- **每个远程账号固定一个持久 DSH 会话**：一个群或一个私聊用户的所有消息、
+  所有任务（含 `/new`）都进同一会话，跨 DSH 重启自动 resume 续用；
+  `chat` 记录新增 `sessionId`/`workspaceDir` 字段随 state.json 持久化。
+- **会话标题钉住为 `来源-用户类型-账号-远程会话`**（如
+  `QQ-群组-88888-远程会话`）：通过 `sessionTitle.rename`（user 来源
+  session/title 事件）永久压制 LLM 自动命名，DSH 侧边栏一眼可辨来源；
+  已钉住时不重复追加事件。
+- **工作区随会话粘住**：DSH 会话与 cwd 绑定不可更换 —— 账号首个任务确立
+  工作目录后，后续 `--cwd`/`/cwd` 不再更换（回复提示已绑定）。
+- **旧 state.json 自动迁移**：无 `sessionId` 的 chat 从活跃任务继承，迁移
+  结果立即落盘，用户零操作。
+- **共享 agent 安全**：粘性会话下多任务共用一个 agent —— 复用方不接管
+  dispose（防误拆）；`/stop` 仅对当前活跃任务真正 cancel（防误杀共享
+  agent 上属于活跃任务的进行中轮次）。
+- **自愈联动**：already-exists 自愈换新会话时同步更新 chat 的粘性记录，
+  避免下一个 `/new` 撞同一残留条目。
+
+### 修复（部署流程）
+- **lib 修改未上线的坑**：`index.mjs` 内部 `?v=${V}` 导入按 URL 缓存 ——
+  只 bump patch 入口 `?v=N` 不够，改了 `lib/*.js` 必须 bump `V` 常量
+  （本次 19→20）。今天下午的自愈修复因此曾一度未真正生效，已修正部署。
+
 ## [0.0.4-beta] - 2025-08-29
 
 ### 修复（续聊失败：session "..." already exists）
