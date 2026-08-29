@@ -1,6 +1,6 @@
 {
   "name": "dsh-bot-gateway",
-  "version": "0.0.3-beta",
+  "version": "0.0.4-beta",
   "private": true,
   "type": "module",
   "description": "DSH Bot Gateway：QQ(NapCat/官方)/Telegram/飞书/钉钉 远程任务网关（Cordis 宿主插件源码，零 npm 依赖）",

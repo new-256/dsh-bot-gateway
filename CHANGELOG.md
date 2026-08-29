@@ -3,6 +3,28 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.0.4-beta] - 2025-08-29
+
+### 修复（续聊失败：session "..." already exists）
+- **症状**：QQ 续聊任务时报 `❌ [任务号] 建立任务会话失败: session "…" already exists`，
+  任务被标记 error。
+- **根因**（三层叠加，逐层取证）：
+  1. 用户在 GUI 侧边栏删除过该任务的会话（session-cleaner 把会话文件移入
+     `dsh-home\.session-cleaner-trash\`，取证：回收站目录时间戳与 .trash-info.json）；
+  2. 但 GUI 打开会话时在 sessions store（内存）留下的条目未随删除释放 —— 残留
+     「僵尸条目」：无 agent 句柄、无磁盘文件，`agents.get()` 与 `persistence.list()`
+     都接不住它；
+  3. 插件的 ensureAgentHandle 走到第 3 步 `agents.create`（内部 sessions.prepare/
+     enter）撞上该条目 → 抛 `session "id" already exists`（dsh-session 源码
+     prepare/enter 的重复检查）。
+- **修复**：create 撞 `already exists` 时**换新 sessionId 自愈重试**（同步更新
+  tasksBySession 索引与 state.json 持久化）—— 原会话文件已不可用，新开一轮无损，
+  任务不中断；其余错误照常抛出。
+- **验证**：smoke 测试新增用例 8（故障注入 mock：create 对旧 sessionId 抛一次
+  already exists → 断言换新 sessionId、agent 挂载、followup 执行、索引同步）；
+  另实测真实冷启动（后端 18:38 重启）boot.log 完整走通挂载生命周期 ——
+  0.0.3-beta 的启动竞态修复在实战中验证成功。
+
 ## [0.0.3-beta] - 2025-08-29
 
 ### 修复（启动可靠性 —— 「跟随 DSH 启动」根治）

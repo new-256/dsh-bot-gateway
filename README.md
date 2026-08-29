@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.0.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.0.4-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
 
 把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
 在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。

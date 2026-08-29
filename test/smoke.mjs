@@ -1,7 +1,8 @@
 /**
  * @file test/smoke.mjs
  * @description 纯逻辑冒烟测试：构造 Mock Cordis Ctx 与 Mock Adapter，断言 allowlist/allowGroups 拒绝、
- *              命令路由、任务创建与 chatTarget 记录、progress 进度排频通知、持久化写盘与重载。
+ *              命令路由、任务创建与 chatTarget 记录、progress 进度排频通知、already exists 自愈、
+ *              持久化写盘与重载。
  */
 
 import { Gateway } from '../lib/core.js?v=11';
@@ -21,6 +22,8 @@ async function runSmokeTest() {
   let sentTextCount = 0;
   let lastSentTarget = null;
   let lastSentMsg = '';
+  // 故障注入：create 对该 sessionId 抛一次 "already exists"（模拟 sessions store 残留条目）
+  let createFailFirstSessionId = null;
 
   // 1. 构造 Mock Cordis ctx 容器
   const eventListeners = new Set();
@@ -49,6 +52,10 @@ async function runSmokeTest() {
         return {
           get(id) { return undefined; },
           async create({ sessionId }) {
+            if (createFailFirstSessionId === sessionId) {
+              createFailFirstSessionId = null; // 单次故障注入
+              throw new Error(`session "${sessionId}" already exists`);
+            }
             return {
               agent: {
                 id: sessionId,
@@ -202,6 +209,45 @@ async function runSmokeTest() {
     throw new Error(`测试 5 失败: /status 响应异常: "${lastReplyText}"`);
   }
   console.log('  ✅ /status 与 /list 命令测试成功');
+
+  // --- 测试用例 8: ensureAgentHandle 撞 store 残留条目自愈（already exists → 换新会话重试）---
+  console.log('[smoke-test] 测试 8: already exists 残留条目自愈');
+  const zombieSessionId = taskObj.sessionId;
+  const preZombieAgent = taskObj.agent;
+  // 模拟：后端重启后句柄丢失 + sessions store 残留同名条目（GUI 删除会话但内存未释放）
+  taskObj.agent = null;
+  taskObj.dispose = null;
+  createFailFirstSessionId = zombieSessionId;
+  followupCalled = false;
+
+  await gateway.onMessage({
+    adapter: 'onebot11',
+    chatId: '88888',
+    userId: '10001',
+    text: '继续刚才的任务',
+    isGroup: true,
+    reply: mockReply
+  });
+
+  if (lastReplyText.includes('建立任务会话失败')) {
+    throw new Error(`测试 8 失败: 自愈未生效，仍报错: "${lastReplyText}"`);
+  }
+  if (!taskObj.agent) {
+    throw new Error('测试 8 失败: 自愈后 agent 句柄未挂载');
+  }
+  if (taskObj.sessionId === zombieSessionId) {
+    throw new Error('测试 8 失败: 撞 already exists 后应换新 sessionId 重试');
+  }
+  if (!followupCalled) {
+    throw new Error('测试 8 失败: 自愈后 agent followup 未被调用');
+  }
+  if (gateway.tasksBySession.get(taskObj.sessionId) !== taskObj) {
+    throw new Error('测试 8 失败: tasksBySession 索引未同步到新 sessionId');
+  }
+  if (gateway.tasksBySession.get(zombieSessionId) === taskObj) {
+    throw new Error('测试 8 失败: 旧 sessionId 仍映射到该任务');
+  }
+  console.log(`  ✅ already exists 自愈成功: ${zombieSessionId.slice(0, 8)}… → ${taskObj.sessionId.slice(0, 8)}…`);
 
   // --- 测试用例 6: /stop 命令 ---
   console.log('[smoke-test] 测试 6: /stop 命令');

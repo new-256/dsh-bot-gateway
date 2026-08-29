@@ -14,7 +14,7 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；变更记录见 CHANGELOG.md） */
-const PLUGIN_VERSION = '0.0.3-beta';
+const PLUGIN_VERSION = '0.0.4-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
 const V = '19';
