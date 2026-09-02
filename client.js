@@ -13,7 +13,7 @@
  * 注册方提供（shell 零拷贝原则）。
  */
 window.__ModuleLoader__.load({
-	id: "bot-gateway",
+	id: "dsh-bot-gateway",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
@@ -92,7 +92,7 @@ window.__ModuleLoader__.load({
 			const t = ctx.locale.bind(NS);
 			ctx.slots.inject("settings.section", () => ctx.slots.register({
 				name: "settings.section",
-				id: "bot-gateway",
+				id: "dsh-bot-gateway",
 				order: 5,
 				label: () => t("section.nav"),
 				locale: NS,

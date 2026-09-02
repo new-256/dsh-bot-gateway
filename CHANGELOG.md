@@ -3,7 +3,50 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
+查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
+
+## [0.0.6-beta] - 2025-09-02
+
+> **适配 DSH：0.1.2-alpha.4**（向前兼容 0.1.1-rc.2 宿主半边；浏览器半边
+> 依赖 0.1.2 的按包名注册机制，见下）。`package.json` 新增
+> `dsh.compat = { minDshVersion, testedDshVersion }` 字段声明适配范围。
+
+### 适配（DSH 0.1.1 → 0.1.2-alpha.4 升级带来的三大破坏性变更逐一取证与适配）
+- **浏览器半边注册机制变更**：0.1.1 经组合树的裸包名行（`bot-gateway`）注册
+  client bundle，花名册行 id 为 `bot-gateway`；0.1.2 改为从 Loader 条目定位
+  `package.json`（`locatePkgJson` 的 `nearestPackage` 走查要求清单 `name` 与
+  条目名一致），宿主行的 `file://` 路径走查命中本包，按清单名
+  **`dsh-bot-gateway`** 注册。适配：client.js 的 `__ModuleLoader__.load` 工厂
+  注册 id 与 `slots.register` 分区 id 同步改为 `dsh-bot-gateway`（0.1.2 的
+  `arrive()` 严格要求工厂注册 id === 花名册行 id，否则抛
+  `loaded without registering` 导致设置分区静默缺失）；裸包名行在 0.1.2 下
+  名称不匹配自动失效（保留作 0.1.1 回退路径，无副作用）。
+- **client bundle 分发 URL 变更**：0.1.1 直接服务 `/plugins/<id>/client.js`；
+  0.1.2 改为组合 URL（`/plugins/??<id>/client.js&rev=<rev>`，按
+  bootstrap/application 两阶段批量合并，rev 为不透明分配值）。对插件透明
+  （URL 由注册表组装），但意味着**外部无法再靠探测旧 URL 验证注册状态**。
+- **Web 鉴权加固**：0.1.2 的 `/` 与插件 URL 需启动令牌换 cookie；本插件
+  自有路由（`/bot-gateway/`、`/bot-gateway/api/*`）为直连路由不受影响。
+
+### 新增（浏览器半边注册自证 —— `/bot-gateway/api/client`）
+- 新诊断端点：读宿主 `clientModules` 服务的 `graph()`，报告本插件 client
+  bundle 是否进入 `window.__DSH_BOOT__` 花名册（兼容 0.1.1 的 `bot-gateway`
+  与 0.1.2 的 `dsh-bot-gateway` 两种行 id）、完整 URL/rev、模块总数与名单。
+  0.1.2 的 Web 鉴权与不透明 rev 使外部探测失效，从插件内部自证是唯一可靠
+  手段；DSH < 0.1.1（无此服务）时报告 `available: false`，插件自身不受影响。
+
+### 修复（部署经验固化）
+- **0.1.2 下家级补丁热重载偶发停摆**：连续多次 `?v` bump 后
+  `watchUserPatches` 停止响应（本机实测 3 次连续重载后失效），后续 bump
+  静默无效。规避：改完 `?v` 后以 boot.log / `/api/status` 版本号确认真正
+  重载，未生效时重启 DSH Desktop（冷启动必读最新组合，无此问题）。
+- 同名坑二次踩踏记录：改 `lib/*.js` 后只 bump patch `?v` 不 bump `V` 常量，
+  模块缓存仍供旧版 —— 本次 webui.js 诊断端点两轮"改了没生效"皆因于此。
+
 ## [0.0.5-beta] - 2025-08-29
+
+> **适配 DSH：0.1.1-rc.2**（发布时实测版本）
 
 ### 新增（账号粘性会话 + 标题钉住）
 - **每个远程账号固定一个持久 DSH 会话**：一个群或一个私聊用户的所有消息、
@@ -30,6 +73,8 @@
 
 ## [0.0.4-beta] - 2025-08-29
 
+> **适配 DSH：0.1.1-rc.2**（发布时实测版本）
+
 ### 修复（续聊失败：session "..." already exists）
 - **症状**：QQ 续聊任务时报 `❌ [任务号] 建立任务会话失败: session "…" already exists`，
   任务被标记 error。
@@ -52,6 +97,8 @@
 
 ## [0.0.3-beta] - 2025-08-29
 
+> **适配 DSH：0.1.1-rc.2**（发布时实测版本）
+
 ### 修复（启动可靠性 —— 「跟随 DSH 启动」根治）
 - **启动竞态导致看板 404 空白页**：webServer 是异步就绪的服务（listen 绑定 +
   注入 webStartup 依赖链），启动时可能晚于本插件 apply；旧实现用一次性
@@ -71,6 +118,8 @@
 
 ## [0.0.2-beta] - 2025-08-29
 
+> **适配 DSH：0.1.1-rc.2**（发布时实测版本）
+
 ### 新增
 - **GUI 设置入口固化**：网关设置看板注册为 DSH GUI「设置」面板的独立分区
   （「通用」与「模型」之间），浏览器半边经 `settings.section` 客户端插槽接入，
@@ -86,6 +135,8 @@
   即可恢复挂载；GUI 入口固化后此类端口/入口漂移不再影响可达性。
 
 ## [0.0.1-beta] - 2025-08-28
+
+> **适配 DSH：0.1.1-rc.2**（发布时实测版本）
 
 首个可用里程碑（beta）。把 5 大 IM 平台接成 DSH 的远程任务入口：
 在聊天软件里发消息即可创建任务 / 续聊 / 查进度 / 停止任务，任务在 DSH 会话真实执行，

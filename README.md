@@ -1,11 +1,23 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.0.5-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.0.6-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
 
 把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
 在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。
 
 **NapCat 一键安装 + 全部账号设置都在网页看板完成，无需改配置文件。**
+
+### DSH 版本适配表
+
+| 插件版本 | 适配 DSH 版本 | 说明 |
+|---|---|---|
+| `0.0.6-beta` | **0.1.2-alpha.4**（实测） | 浏览器半边适配 0.1.2 的按包名注册机制（工厂 id `dsh-bot-gateway`）；宿主半边兼容 0.1.1-rc.2 |
+| `0.0.1-beta` ~ `0.0.5-beta` | **0.1.1-rc.2**（实测） | 发布时仅存在该 DSH 版本；装在 0.1.2 上宿主半边可用，但 GUI 设置分区不会出现（client 工厂 id 与 0.1.2 花名册行 id 不匹配） |
+
+- 适配范围由 `package.json` 的 `dsh.compat = { minDshVersion, testedDshVersion }` 声明。
+- 查看当前 DSH 版本：`dsh --version` 或 GUI「设置 → 关于」。
+- 自检浏览器半边注册状态（0.1.2+ 的 Web 鉴权使外部探测失效，用插件自证端点）：
+  `curl http://127.0.0.1:<后端端口>/bot-gateway/api/client` → `registered: true` 即正常。
 
 > **入口已固化进 GUI**：DSH 网页界面「设置 ⚙」面板 →「**机器人网关**」分区
 > （「通用」与「模型」之间），内嵌完整看板 —— 无需记忆 URL，后端端口漂移自动跟随。
@@ -186,6 +198,13 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 3. 把 `cordis.patch.yml` 里入口 `./bot-gateway/index.mjs?v=M` 改为 `?v=M+1`
 4. 等 5~10 秒（看板右上角版本号 / `api/status` 的 `pluginVersion` 变化即为生效）
 
+> ⚠️ **两颗已踩过的雷（0.0.4 / 0.0.6 各一次）**：
+> ① 只做第 3 步不做第 1、2 步 —— 入口重新导入了，但 `lib/*.js` 仍命中旧
+> 缓存，改动**静默不生效**（改 lib 必须 bump `V`）；
+> ② DSH 0.1.2 的 `watchUserPatches` 在连续多次热重载后可能停摆（后续 bump
+> 无声无效）—— 第 4 步的版本号确认**不可跳过**，未生效就重启 DSH Desktop
+> （冷启动必读最新组合，无此问题）。
+
 诊断利器：`<dsh-home>\bot-gateway\debug.log` 记录 agent 挂载、每轮事件数、被循环吞掉的
 `agent/error`——排查"任务没反应"先看它。
 
@@ -213,7 +232,22 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 | 行 | name | 作用 |
 |---|---|---|
 | `bot-gateway` | `file:///C:/.../bot-gateway/index.mjs?v=N` | 宿主半边：全部适配器/NapCat 托管/看板路由。`?v=N` bump 即热重载 |
-| `bot-gateway-client` | `bot-gateway`（裸包名） | 浏览器半边载体：让 client-modules 扫描到 `dsh.client` 声明，把 `client.js` 纳入 `window.__DSH_BOOT__` 花名册，经 `/plugins/bot-gateway/client.js` 分发 |
+| `bot-gateway-client` | `bot-gateway`（裸包名） | 浏览器半边载体（**仅 DSH ≤0.1.1 需要**）：让 client-modules 扫描到 `dsh.client` 声明，把 `client.js` 纳入 `window.__DSH_BOOT__` 花名册 |
+
+**DSH 0.1.2 起浏览器半边的注册机制变了**（0.0.6-beta 适配）：
+
+- 0.1.1：只有裸包名行能触发扫描，花名册行 id = 条目名 `bot-gateway`；
+- 0.1.2：client-modules 从**每个** Loader 条目定位 `package.json`（`file://`
+  路径行经 `nearestPackage` 走查命中本包），按清单名 **`dsh-bot-gateway`**
+  注册 —— 裸包名行因 `name` 与条目名不一致而自动失效（保留无害，作 0.1.1
+  回退路径）；
+- 因此 `client.js` 的工厂注册 id 与 `slots.register` 分区 id 必须是
+  **`dsh-bot-gateway`**（= 包清单 `name`）：0.1.2 的 `arrive()` 严格要求
+  工厂注册 id === 花名册行 id，不匹配时设置分区**静默缺失**；
+- 分发 URL 也从 `/plugins/<id>/client.js` 改为组合 URL
+  （`/plugins/??<id>/client.js&rev=<rev>`，rev 为不透明分配值）—— 对插件
+  透明，但外部无法再靠探测 URL 验证注册，用 `/bot-gateway/api/client`
+  自证（见上文适配表）。
 
 - `client.js`（浏览器 bundle）：经典脚本 + `__ModuleLoader__.load` CJS 工厂，
   `require("react")` / slots 服务取自 shell 静态种子表；向 `settings.section`
