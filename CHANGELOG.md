@@ -6,6 +6,26 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.0.7-beta] - 2025-09-03
+
+> **适配 DSH：0.1.2-alpha.4**（实测版本）
+
+### 修复（诊断日志）
+- **debug.log 垃圾刷屏根治**：`agent/status`/`agent/error` 监听自 0.0.1-beta 起
+  一直用错误的 `(agent, payload)` 双参解构 —— 实际契约是单对象参数
+  （`{agent, status}` / `{agent, turn, step, error}`，dsh-agent 事件目录），
+  导致每条全 App 广播的 agent 状态迁移都记成 `agent/status id=?: undefined`
+  （5 天灌入 850+ 行垃圾，包括本地会话 agent 的无关事件）。修正解构并
+  **只记录本插件管理的会话**（tasks/chats 里的 sessionId 集合过滤），
+  无关 agent 的迁移不再进入 debug.log；历史垃圾已一次性清理（1309→457 行）。
+- 修正后日志格式：`agent/status session=<id>: idle|running`、
+  `agent/error session=<id> turn=N step=N: <错误>`（真正可读可诊断）。
+
+### 变更（测试工具）
+- `test/mock-onebot-server.mjs` 的状态 API 地址从硬编码旧端口改为
+  `--api=127.0.0.1:<后端端口>` 参数（后端端口随 DSH Desktop 重启漂移，
+  硬编码必失效）；文档注明需临时把 OneBot11 切到 forward-ws 指向 Mock。
+
 ## [0.0.6-beta] - 2025-09-02
 
 > **适配 DSH：0.1.2-alpha.4**（向前兼容 0.1.1-rc.2 宿主半边；浏览器半边

@@ -3,14 +3,19 @@
  * @description 端到端验证用 Mock NapCat：先轮询 /bot-gateway/api/status 等到目标插件版本
  *              （确证热重载已生效），再在 3001 端口起 OneBot v11 正向 WS 服务器，
  *              等 bot-gateway 连接后推送一条私聊消息（/new 任务），打印收到的回复。
- *              用法：node test/mock-onebot-server.mjs --expect-v=4 [--wait-ms=240000]
+ *              用法：node test/mock-onebot-server.mjs --expect-v=0.0.6-beta
+ *                    --api=127.0.0.1:<后端端口> [--port=3001] [--wait-ms=240000]
+ *              注意：需先把看板的 OneBot11 配置切到 forward-ws 指向本 Mock 的
+ *              端口（会暂时断开真实 NapCat），测完切回。
  *              成功判定：收到回复、非 ❌ 开头、且包含完成迹象（hello/路径/完成/✅）。
  */
 
 import { createWsServer } from '../lib/util.js';
 
 const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.split('=')[1] || 3001);
-const STATUS_URL = 'http://127.0.0.1:53035/bot-gateway/api/status';
+// 后端端口随 DSH Desktop 重启漂移，必须经 --api= 传入（无可靠默认值）
+const API = process.argv.find((a) => a.startsWith('--api='))?.slice('--api='.length) || '127.0.0.1:53035';
+const STATUS_URL = `http://${API}/bot-gateway/api/status`;
 const EXPECT_V = (() => {
   const a = process.argv.find((x) => x.startsWith('--expect-v='));
   return a ? a.split('=')[1] : null;
