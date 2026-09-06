@@ -1,6 +1,6 @@
 {
   "name": "dsh-bot-gateway",
-  "version": "0.0.7-beta",
+  "version": "0.1.0-beta",
   "private": true,
   "type": "module",
   "description": "DSH Bot Gateway：QQ(NapCat/官方)/Telegram/飞书/钉钉 远程任务网关（Cordis 宿主插件源码，零 npm 依赖）",
@@ -23,14 +23,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node test/smoke.mjs && node test/settings-test.mjs && node test/ws-server-test.mjs && node test/adapter-test.mjs && node test/stagec-test.mjs && node test/qrcode-test.mjs && node test/qrcode-decode-test.mjs",
+    "test": "node test/smoke.mjs && node test/settings-test.mjs && node test/users-test.mjs && node test/media-test.mjs && node test/ws-server-test.mjs && node test/adapter-test.mjs && node test/stagec-test.mjs && node test/qrcode-test.mjs && node test/qrcode-decode-test.mjs && node test/image-outbound-test.mjs && node test/file-outbound-test.mjs && node test/faces-test.mjs",
     "test:smoke": "node test/smoke.mjs",
     "test:settings": "node test/settings-test.mjs",
+    "test:users": "node test/users-test.mjs",
+    "test:media": "node test/media-test.mjs",
     "test:ws": "node test/ws-server-test.mjs",
     "test:adapter": "node test/adapter-test.mjs",
     "test:stagec": "node test/stagec-test.mjs",
     "test:qrcode": "node test/qrcode-test.mjs",
     "test:qr-decode": "node test/qrcode-decode-test.mjs",
+    "test:image": "node test/image-outbound-test.mjs && node test/file-outbound-test.mjs && node test/faces-test.mjs",
     "test:wsl-slowpath": "node test/wsl-slowpath-test.mjs"
   },
   "repository": {

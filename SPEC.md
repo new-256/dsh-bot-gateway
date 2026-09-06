@@ -428,6 +428,23 @@ sender open_id / union_id；飞书单聊即 chat_id=ou_xxx 的 p2p）
 - 反向 WS 监听 127.0.0.1；如需跨机请自行加 accessToken 并改 listenHost（README 说明风险）。
 - 状态页只挂在本机 webServer 上。
 
+## 7A. 多媒体与媒体库（v0.1.0-beta 后期）
+
+### 7A.1 入站（MediaStore，lib/media.js）
+
+- 布局：<workspace>/data/media/YYYY-MM/DD-HHmmss-<sha8>.<ext> 按月分区；索引 data/media/index.jsonl 一行一条 JSON（ts/date/time/kind/file/name/mime/bytes/sha/from/note），只追加。
+- 入库链：adapter 提取媒体段（onebot11：CQ 码与数组两形态；缺 url 惰性 get_image/get_file 解析）→ ingest（限额：单文件 20MB 流式提前中断、单条 6 附件、类型白名单 image/file/record/video、30s 超时）→ 内容寻址去重（sha256 重发复用落盘，索引记 dup）→ 索引追加 → 本轮 prompt 附媒体说明（相对路径+可用操作：read_image 看 png/jpg/webp/gif、read 读文档、语音无自动转写如实告知）。
+- 保留期：retentionDays>0 时每小时最多清扫一次超期文件（索引保留记录）；0=永久。
+- 检索：agent 直接 grep 索引（date/kind/name/mime 字段行过滤）；面板 GET /bot-gateway/api/media?key=&kind=&date=&q=。
+- 规模：一条索引 150-200B，10 万条 ≈18MB grep 毫秒级；10⁶ 条以上换 SQLite FTS（§10 阶梯）。
+
+### 7A.2 出站（图片 + 文件）
+
+- 图片出站链路见 §10A.7。
+- **文件出站（发件盘）**：前言约定「用户要文件 → 成品写进工作区 files/ 目录」；runTurn 收尾 extractTurnFiles 扫描 files/（递归，mtime > 本轮开始-200ms，单文件 ≤20MB —— 2026-09-06 全格式实测：pdf/docx/xlsx/pptx/mp3/wav/aac/m4a/flac/mp4/avi/mkv/zip/txt/md 15 种格式全通，1MB 3.4s / 20MB 11.9s，50MB 被 NapCat 单帧静默丢弃；≤5 个，上传名去重）→ adapter.sendFile（onebot11：upload_private_file / upload_group_file，base64:// —— NapCat 在 WSL 容器内读不到宿主路径，base64 是唯一可靠通道，2026-09-05 实测；sendJson 长超时 120s 且响应即清计时器；telegram：sendDocument multipart；飞书/钉钉/QQ 官方存根降级）→ 失败时文字降级提示。记忆与内部数据天然隔离（不在 files/ 内）。发件盘目录由 seedWorkspace 播种。
+- 测试：test/file-outbound-test.mjs（4 组：协议/base64/自定义名、TG sendDocument、降级、发件盘提取+本轮过滤+记忆隔离+排序+前言说明）。
+
+
 ## 8. 测试计划
 
 1. `test/smoke.mjs`：构造 mock ctx（sessions/agents/agentDefaultModel/webServer 假实现）+ mock adapter，
@@ -446,3 +463,106 @@ sender open_id / union_id；飞书单聊即 chat_id=ou_xxx 的 p2p）
 - **Stage B**：qqofficial + telegram
 - **Stage C**：feishu + dingtalk（含 protobuf 编解码）
 - **Stage D**：junction + patch 行 + 端到端 mock 验证 + README 用户文档
+
+## 10A. 联络官架构与记忆分层（v0.1.0-beta 后期演进）
+
+### 10A.1 记忆分层全景（每用户工作区）
+
+| 文件 | 角色 | 容量约束 | 维护者 |
+|---|---|---|---|
+| PROFILE.md | 事实认知（偏好/习惯/重要信息） | ≤4KB | 整理子代理 |
+| soul/soul.md | 情感与关系记忆（基调/里程碑/备忘） | ≤4KB | 整理子代理 |
+| soul/moments.md | 重要时刻（YYYY-MM-DD 一行要点） | ≤120 行 | 整理子代理（超限蒸馏进 soul 里程碑区） |
+| data/logbook.md | 对话日志（按日期的往期摘要） | 只追加 | 会话轮换封卷时上一任会话写入 |
+| data/focus.md | 关注事项追踪（主题/背景/进展/热度/跟进建议） | 条目级治理 | 对话中随手登记 + 整理子代理（超 30 天未动蒸馏进 logbook 后删） |
+| data/media/ + index.jsonl | 多媒体对象库 + 追加式索引 | 见 §10 | MediaStore |
+| data/ 其余 | 结构化库（进度/流水/日记） | 按需 | agent |
+
+### 10A.2 联络官模式（常驻，AGENTS.md 规则手册承载；一切干活默认派子代理）
+
+- 主会话 = 常驻对话伙伴，**永远保持轻快**：只负责接需求、拆解交代、派活、盯进展、收结果、用人话转述交付。凡是"任务"而非"对话"（要产出物/要查证/长文档/多步操作/预计跑超过十几秒）—— 默认一律 subagent 派发（规则手册 v2 铁律，会话顺畅优先于省一次派活）。
+- 派完先回一句自然的话就结束本轮；子代理完成后主会话收到通知并转述 → 网关经**非回合推送**送达用户（见 §10A.8）。
+- 子代理干活期间用户插话 → steer 框架正常分流，主会话不被占住。
+- 结合 focus.md 与最近对话推断用户当下状态与需求（忙/累/兴奋/低落、在赶什么在等什么）再定回应节奏与温度；热度高且多日未聊到的事项在合适时机主动问一句进展（不机械不查岗）。
+- 原面板开关已移除（2026-09-06 架构迁移）：静态规则整体迁入工作区 AGENTS.md（见 §10A.6），联络官是聊天网关的固有工作模式。
+
+### 10A.3 中途消息意图分流（steer）
+
+任务运行中用户插话 → agent.steer(makeUserMessage(...)) 注入当前运行步（next-step 语义），消息内带 A/B/C 意图框架由 agent 自行判断：A 调整当前任务当场改向；B 无关新任务派 subagent 不打断手头；C 闲聊/催问简短回应。steer 不可用/抛错 → 退回旧排队逻辑（followup 下一轮）。DSH agent 句柄三件套：steer=注入当前步、followup=排队下一轮、cancel=取消（whenIdle 等待）。
+
+### 10A.4 语气强制层 v2（AGENTS.md 规则手册承载；语言学依据见 docs/colloquial-style-research.md）
+
+三层配方（研究结论：负面清单只对词表类表面特征有效，风格主体必须正面 few-shot —— Jang ICLR 2023 否定指令逆标度；OpenAI/Anthropic 官方一致建议）：
+
+1. **正面说话方式块**：像朋友在 QQ 上打字 —— 默认短（拆条、一想法多条、每条一件事、单句十来个字上下），**是手感不是死规矩**：对方赶时间直给结论、情绪上头先接人、要讲清楚的事好好说完，不为短而短拆碎话；省略（主语/客套/连接词能省就省，意合）、标点减法（句尾不点句号、停顿用空格、真激动才感叹号）、语气词当情绪标点（一条最多一个）、叠词升温（嗯嗯/好嘞）、情绪优先（先接情绪再办事）、有立场、不确定直说、说完就停。装人界线：「学人说话的节奏，不学人的身世」—— 不编生活经历，被问就大方承认是机器人。
+2. **硬禁令词表**：markdown 装饰 / 总之·综上所述·首先其次最后 / 客服话术（竭诚为您服务·请稍候·还有什么可以帮您·希望这对你有帮助·祝您生活愉快·感谢您的指正）/ 作为一个AI 自称 / 状态 emoji 门面（✅⏳📋👀）/ 单条道歉>1 次。例外：代码/文档/表格是交付物，完整结构化原样给，前后口语预告收尾。
+3. **few-shot 好/坏对照**（3 组：任务汇报、出错重试、情感陪伴），格式「不好：…/好：…」。
+
+**拆条架构化（R1）**：sendReplyBurst —— 最终回复无代码围栏且含空行分段时按段依次发送（600ms 间隔，≤6 段），模拟真人连发；含代码围栏（交付物）/单段/超 6 段整条发送。
+
+网关自身消息同样无图标腔（测试硬断言）。全局规则（globalRules，≤2000 字符）注入会话首轮前言，优先级最高。
+
+### 10A.6 上下文架构：AGENTS.md 规则手册（2026-09-06 迁移）
+
+- **静态规则全部迁入工作区 `AGENTS.md`**（`lib/rulebook.js` 的 `buildRulebook()` 生成，`seedWorkspace` 版本门控播种/重写）—— 走 DSH 原生 `agent-instructions` 机制：agent 启动时作为 `<system-reminder>` 基线进上下文，文件变更后自动 reconcile 成 Updated instructions。
+- **用户消息只带轻量动态前缀**：时间锚一行（现在时刻 + 距上条消息间隔）+ 待发文件简报一行（有攒下的成品才出现）。
+- **会话首轮前言**（新会话/轮换首轮，一次性）：实时角色卡节选 + 用户档案摘要 + 全局规则。
+- **部署重锚机制退役**（PREAMBLE_V/markPreambleVersion 删除）：规则更新 = bump `RULEBOOK_VERSION` → seedWorkspace 重写 AGENTS.md → 会话自动 reconcile。旧机制在每次部署后把整坨前言砸进一条用户消息，用户反馈「很影响使用感受」。
+- 逐轮注入的时间锚见 §10A.7；待发文件标注交付（[发文件:名]）见发件盘台账说明。
+
+### 10A.7 时间锚（模型时间感随现实走）
+
+### 10A.8 非回合自主输出推送（deliverOffTurnOutput）
+
+子代理完成通知会唤醒主会话产出转述（或未来的主动消息），但此时没有运行中的回合 —— runTurn 不会交付这段文本。网关在 `session/event` 的 `assistant/message` 分支检测：任务非 running、是当前 chat 的活跃任务、文本非空且与上一条已交付文本不同 → `deliverOffTurnOutput` 推给用户（DSML 剥离、[表情:] 按渠道处理、[发文件:] 标注从待发盘匹配送达 + 台账登记、sendReplyBurst 拆条、markOutbound 降噪）。回合内事件由 runTurn 统一交付，天然不串。防御：`_lastDeliveredText` 防事件与状态翻转竞态的重发。
+### 10A.5 进度与里程碑（人话口径）
+
+- 周期进度（progressIntervalMs 默认 3 分钟）：todo 进度（已完成 M 项、还剩 N 项）+ 最近助手输出尾部摘要（脱宿主路径、80 字截断）+ 已跑时长；绝不包含工具名/调用次数/内部路径。
+- 里程碑：todo 从有未完成翻转为全完成且本轮已跑超 1 分钟 → 主动发一条阶段完成消息；短任务不打扰。
+- 长任务提示（turnStartNotify）：30 秒时检查，仅当本轮确有模型活动事件（assistant/*、llm/*、tool/call）才发「这个得琢磨一会儿，弄完就回你」。
+
+### 10A.6 记忆整理子代理（consolidationModel）
+
+- 触发：每 8 回合 / PROFILE 超 6KB / 人格切换 / 会话轮换前 / 面板手动；单用户串行。
+- 模型链：consolidationModel（面板可配，指向便宜模型）→ 机器人默认 config.model → 系统默认；不继承用户专属/全局用户模型。
+- 六步治理：重组 PROFILE → soul 整理 → 触发原因要点 → 体积控制（4KB）→ moments 蒸馏（≤120 行）→ focus 治理（登记/更新/调热度/超期蒸馏）。
+
+### 10A.7 图片出站链路
+
+runTurn 收尾 → extractTurnImages（仅本轮事件：tool/call 参数、tool/result attachment/<path>、assistant Markdown 图；校验扩展名/存在/≤25MB/安全区=用户工作区|agy scratch|临时目录；按绝对路径去重）→ adapter.sendImage（onebot11 base64:// 跨容器兼容；telegram sendPhoto；飞书/钉钉/QQ 官方降级文字提示）→ sanitizeHostPaths（回复正文宿主绝对路径 → 文件名）。安全底线：只发本轮工具产生的图，模型文本里的任意路径不盲发。
+
+
+## 10. 容量与扩展阶梯（长期数据承载设计）
+
+**设计立场：MD 记忆层是有界蒸馏层，天然按用户分片；集中式 JSON 注册表是有意
+选择的简单性，其规模上限明确、到达后的改造是机械的。**
+
+### 10.1 各数据结构的增长曲线与极限
+
+| 数据 | 增长维度 | 硬上限/治理 | 何时出问题 |
+|---|---|---|---|
+| PROFILE.md / soul.md | 每用户 | 整理子代理强制 ≤4KB 各 | 永不（有界蒸馏） |
+| soul/moments.md | 每用户 | ≤120 行（旧条目蒸馏进 soul.md 里程碑） | 永不（有界归档） |
+| data/logbook.md | 每用户×对话日 | 只追加；单用户 3 年 ≈ 100-300KB | 病态高频单聊（数亿轮）时按年分卷 logbook-YYYY.md |
+| 会话 JSONL（原文） | 每会话 64 轮封存 | 轮换封存不再读 | 磁盘线性累积：1 亿消息 ≈ 300GB —— 需保留期策略（压缩/过期删除，未实现） |
+| users.json | 全体用户（单文件！） | 无 | ~1 万用户 6MB（迟钝）→ 10 万用户 60MB（崩）→ 100 万（死） |
+| state.json（tasks/chats） | 全体任务×历史 | 无 | 与 users.json 同阶；单用户常年 /new 也会线性累积 |
+| 内存 Map（users/tasks/chats） | 全量常驻 | 无 | ~10⁵-10⁶ 条目时 RAM 1GB+ |
+| Node 进程 | 并发路由 | — | I/O 等待型负载，JS 不是瓶颈；瓶颈是每个并发用户的活跃 agent 常驻 |
+
+### 10.2 扩展阶梯（到哪级改什么）
+
+- **~10²-10³ 用户（当前设计目标）**：现状即最优 —— JSON 注册表 + 内存 Map + MD 记忆。
+- **~10⁴ 用户**：用户档案分片 —— 记录移入 users/<folder>/user.json（每用户原子写），
+  users.json 退化为轻索引或移除；tasks 历史按 chat 分片。改动机械，模型不变。
+- **~10⁵-10⁶ 用户**：注册表迁 SQLite（users/tasks/chats 三表），MD 记忆层**原样保留**
+  （它本来就是按用户分片的，是最能扛的部分）；网关进程拆分（队列 + 多 worker）。
+- **10⁶ 以上**：这已不是"一台 Windows 盒子上的个人网关"的形态 —— 是服务平台。
+  记忆层设计（有界蒸馏 + 追加日志 + 封存原文）可整体移植到对象存储/DB；
+  真正的第一约束变成 LLM 吞吐与成本（1 亿轮 × ~2k tokens ≈ 千亿 token 级支出），
+  比存储问题大几个数量级。
+
+### 10.3 明确不做的事（反过早优化）
+
+3 个用户的部署不为 10 万用户造注册表。上面每一级的触发器都是真实的用户量，
+到达时升级是机械动作，记忆格式（MD）在所有层级保持不变。

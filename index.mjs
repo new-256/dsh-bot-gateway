@@ -14,10 +14,10 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；变更记录见 CHANGELOG.md） */
-const PLUGIN_VERSION = '0.0.7-beta';
+const PLUGIN_VERSION = '0.1.0-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
-const V = '24';
+const V = '70';
 
 const { Gateway } = await import(`./lib/core.js?v=${V}`);
 const { createAdapter: createOneBotAdapter } = await import(`./lib/adapters/onebot11.js?v=${V}`);
@@ -32,7 +32,7 @@ const { SettingsStore, deepMerge } = await import(`./lib/settings.js?v=${V}`);
 const { createNapCatProcessManager } = await import(`./lib/napcat-process.js?v=${V}`);
 import { resolve, dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
-import { appendFile, writeFile, stat } from 'node:fs/promises';
+import { appendFile, writeFile, stat, cp, mkdir } from 'node:fs/promises';
 
 export const name = 'bot-gateway';
 
@@ -47,6 +47,62 @@ const DEFAULTS = {
   turnTimeoutMs: 0,
   model: {},
   agentPreset: '',
+  /** 记忆整理子代理专用模型：留空 = 跟随机器人默认模型（config.model → 系统默认）。
+   *  整理是机械活（读文件/重组/写回），可指向更便宜的模型跑，不影响对话质量。
+   *  不继承用户专属模型与全局用户默认模型。 */
+  consolidationModel: { provider: '', model: '' },
+  /** 全局规则（管理员维护，面板可改）：注入会话首轮前言，对所有用户所有人格
+   *  生效，优先级最高；超过 2000 字符截断。例："回复默认用中文；结论先行"。
+   *  （静态规则已迁工作区 AGENTS.md —— DSH 原生 agent-instructions 加载，见 lib/rulebook.js） */
+  globalRules: '',
+  users: {
+    /** 新用户默认人格（allround | jubensha | minigame | companion | life | admin） */
+    defaultPersona: 'allround',
+    /** 全局用户默认模型（未单独设置模型的用户走这里；provider/model 需成对，留空跟随任务模型/系统默认） */
+    defaultModel: { provider: '', model: '' },
+    /** 粘性会话轮换阈值（回合数）：达到后在记忆沉淀完成时静默换新会话 —— 上下文由
+     *  PROFILE/soul 记忆层重新锚定，旧会话事件日志封存磁盘。防成年累月单会话
+     *  无限膨胀（磁盘日志与 resume 载入成本随年限线性增长）。0 = 关闭。 */
+    sessionRotateTurns: 64,
+    /** 用户数据根目录（所有用户专用文件夹的存放位置；留空 = <dsh-home>/bot-gateway/users）。
+     *  修改后保存时自动把旧根目录数据拷贝到新位置（原目录保留为备份）。 */
+    dataRoot: '',
+  },
+  /** 桌面截图监控：Electron desktopCapturer（非 Windows 原生工具）定时捕获全部屏幕，
+   *  通过 onebot11 sendImage 主动推送给 allowUsers，滚动保留最近 keepLast 张。
+   *  QQ 官方通道协议限制只允许被动回复，定时推送走 NapCat 个人号通道。 */
+  desktopWatch: {
+    enabled: false,
+    /** 捕获间隔（秒），最小 5 */
+    intervalSec: 60,
+    /** 滚动保留最近多少张截图 */
+    keepLast: 60,
+    /** 截图存放目录；留空 = <statePath 目录>/screen-shots */
+    outDir: '',
+    /** electron.exe 路径；留空 = 自动探测 DSH 工作区 */
+    electronPath: '',
+    /** 模式A：定时自动推送（false = 只捕获不推送，/桌面 手动要图仍可用） */
+    autoPush: true,
+    /** 模式B：/桌面 手动命令触发（false = 命令回复已停用） */
+    manualCommand: true,
+    /** 推送目标；留空 = onebot11.allowUsers 全部私聊 */
+    pushTo: [],
+  },
+  /** 多媒体入库：用户发来的图片/文档/语音/视频抓进其工作区（沙箱内），
+   *  按月分区落盘 + data/media/index.jsonl 追加索引（agent 用 read_image/read/grep 自取）。 */
+  media: {
+    enabled: true,
+    /** 单文件体积上限（字节，默认 20MB；超限只记跳过原因不落盘） */
+    maxBytes: 20971520,
+    /** 单条消息最多入库几个附件 */
+    maxPerMessage: 6,
+    /** 允许入库的类型：image | file | record（语音）| video */
+    kinds: ['image', 'file', 'record', 'video'],
+    /** 保留天数：0 = 永久保留；>0 时每小时最多清扫一次超期文件（索引保留记录） */
+    retentionDays: 0,
+    /** 单文件下载超时（毫秒） */
+    timeoutMs: 30000,
+  },
   napcat: {
     enabled: true,
     autoStart: true,
@@ -265,8 +321,42 @@ export function apply(ctx, rawConfig) {
   });
 
   // 3. 运行时热生效 (reconfigure)
+
+  /** 用户数据根目录变更迁移：旧根 → 新根（递归拷贝合并，原目录保留为备份，绝不丢数据） */
+  const migrateUsersDataRoot = async (oldAbs, newAbs) => {
+    try {
+      if (!oldAbs || !newAbs || resolve(oldAbs) === resolve(newAbs)) return;
+      if (!existsSync(oldAbs)) {
+        log.warn(`用户数据迁移：旧目录不存在，跳过 (${oldAbs})`);
+        return;
+      }
+      await mkdir(newAbs, { recursive: true });
+      await cp(oldAbs, newAbs, { recursive: true, force: true });
+      log.info(`✅ 用户数据已迁移：${oldAbs} → ${newAbs}（原目录保留为备份）`);
+    } catch (e) {
+      log.error(`用户数据迁移失败（${oldAbs} → ${newAbs}）: ${e.message} —— 新目录可能不完整，请人工检查`);
+    }
+  };
+
   const reconfigure = async (patchSettings) => {
     log.info('收到配置热更新请求，正在执行 reconfigure 流程...');
+
+    // 用户数据根目录变更 → 先把旧根目录数据拷贝到新位置（原目录保留为备份，绝不丢数据）
+    if (patchSettings?.users?.dataRoot !== undefined) {
+      const newRoot = String(patchSettings.users.dataRoot || '').trim();
+      const oldRoot = String(currentConfig?.users?.dataRoot || '').trim();
+      if (newRoot !== oldRoot) {
+        // 权威旧根：从还活着的 gateway 实例取（含默认回退）；新根为空 = 默认根
+        const gw = controller?.gateway;
+        const oldAbs = gw?.users?.usersRoot
+          ? String(gw.users.usersRoot)
+          : (oldRoot ? resolve(oldRoot) : null);
+        const newAbs = newRoot
+          ? resolve(newRoot)
+          : (gw?.getPaths ? String(gw.getPaths().statePath).replace(/state\.json$/, 'users') : null);
+        await migrateUsersDataRoot(oldAbs, newAbs);
+      }
+    }
 
     if (patchSettings) {
       await settingsStore.save(patchSettings);
