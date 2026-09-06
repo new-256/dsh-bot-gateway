@@ -6,7 +6,10 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
-## [0.1.0-beta]
+## [0.1.0-beta] - 2026-09-06
+
+> **适配 DSH：0.1.2-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
 ### 多媒体承载（图片 / 文档 / 语音 / 视频）
 - **入库**：用户发来的媒体从平台 CDN 抓进**其自己工作区**（沙箱内）—— `data/media/YYYY-MM/DD-HHmmss-<sha8>.<ext>` 按月分区落盘，避免单目录文件过多；内容寻址去重（同文件重发不重复落盘，索引记引用）。
 - **索引**：`data/media/index.jsonl` 追加式（一行一条 JSON：ts/date/kind/file/name/mime/bytes/sha/from）—— 一条约 150-200B，10 万条 ≈ 18MB，grep 毫秒级命中；不改写历史。

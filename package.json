@@ -15,7 +15,7 @@
     },
     "compat": {
       "minDshVersion": "0.1.2-alpha.4",
-      "testedDshVersion": "0.1.2-alpha.4"
+      "testedDshVersion": "0.1.2-rc.1"
     }
   },
   "engines": {
