@@ -17,7 +17,7 @@
 const PLUGIN_VERSION = '0.1.0-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
-const V = '70';
+const V = '71';
 
 const { Gateway } = await import(`./lib/core.js?v=${V}`);
 const { createAdapter: createOneBotAdapter } = await import(`./lib/adapters/onebot11.js?v=${V}`);
@@ -207,7 +207,8 @@ function validateAndMergeConfig(userConfig) {
 async function mountAdapters(ctx, config, log, napcatManager) {
   log.info('正在实例化与构建 Gateway 核心...');
   const gateway = new Gateway(ctx, config);
-  gateway.version = PLUGIN_VERSION;
+  gateway.version = PLUGIN_VERSION;    // package.json 版本（发布语义）
+  gateway.deployV = V;                 // 本次部署的代码版本（cache-buster，逐次递增）
 
   // wsl 模式下 WSL2 的 localhost 转发中继不可靠（端口转发会静默失效导致 WS 1006 断连），
   // 把 127.0.0.1/localhost 端点改写为 WSL 虚拟机 IP 直连；其余模式原样返回

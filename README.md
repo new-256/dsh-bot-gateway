@@ -55,7 +55,7 @@
                                                   独立工作目录，权限继承宿主）
 ```
 
-- **源码**：`C:\Users\lcl\Desktop\DSH\bot-gateway\`（通过 junction 挂进 `dsh-home\profiles\web\`）
+- **源码**：`<bot-gateway 源码目录>`（通过 junction 挂进 `dsh-home\profiles\web\`）
 - **控制台（主入口）**：DSH GUI「设置 ⚙」→「机器人网关」分区（推荐，端口无关）；
   **备用直达**：`http://127.0.0.1:<后端端口>/bot-gateway/` —— 每个平台一个独立设置页：
   📊 总览（平台状态 + 任务列表）｜🐱 QQ 个人号（NapCat 安装/扫码/OneBot11）｜🤖 QQ 官方机器人｜✈️ Telegram｜🐦 飞书｜💬 钉钉｜⚙️ 通用设置（模型/任务参数）
@@ -229,7 +229,7 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 - 每个远程账号（一个群或一个私聊用户）**固定一个持久 DSH 会话**：该账号的
   所有消息、所有任务（含 `/new`）都进同一会话，跨 DSH 重启自动 resume 续用；
 - 会话在 DSH 侧边栏的标题被钉住为 **`来源-用户类型-账号-远程会话`**
-  （如 `QQ-群组-88888-远程会话`、`QQ-用户-874207842-远程会话`），LLM 自动
+  （如 `QQ-群组-88888-远程会话`、`QQ-用户-10001-远程会话`），LLM 自动
   命名被永久压制，一眼可辨来源；
 - 工作区随会话一起粘住（DSH 会话与 cwd 绑定不可更换）：该账号首个任务确立
   工作目录后，后续 `--cwd` / `/cwd` 不再更换（会提示已绑定）；
@@ -388,7 +388,7 @@ lib/adapters/*.js      5 个平台适配器，统一工厂签名：
 ## 八、测试
 
 ```powershell
-cd C:\Users\lcl\Desktop\DSH\bot-gateway
+cd <bot-gateway 源码目录>
 npm test                    # 或逐个执行：
 node test\smoke.mjs          # 冒烟：工具函数、配置合并、命令解析
 node test\settings-test.mjs  # SettingsStore 深合并/原子写盘、NapCat 配置生成（docker+windows）、reconfigure 流程

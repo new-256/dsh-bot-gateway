@@ -84,7 +84,7 @@ async function runImageOutboundTests() {
     await new Promise((r) => setTimeout(r, 200));
 
     // 私聊发图
-    const resPrivate = await obAdapter.sendImage({ type: 'private', id: '874207842' }, testImgPath);
+    const resPrivate = await obAdapter.sendImage({ type: 'private', id: '10000' }, testImgPath);
     assert.equal(resPrivate.ok, true, '私聊发送图片应返回 ok: true');
 
     // 群聊发图
@@ -95,7 +95,7 @@ async function runImageOutboundTests() {
     
     const privatePkg = receivedWsActions.find((p) => p.action === 'send_private_msg');
     assert.ok(privatePkg, '应包含 send_private_msg 请求');
-    assert.equal(privatePkg.params.user_id, '874207842');
+    assert.equal(privatePkg.params.user_id, '10000');
     assert.equal(privatePkg.params.message[0].type, 'image');
     assert.ok(privatePkg.params.message[0].data.file.startsWith('base64://'), '图片数据应为 base64:// 格式');
 
@@ -223,7 +223,7 @@ async function runImageOutboundTests() {
 
     const mockTask = {
       id: 'task_001',
-      chatKey: 'onebot11:874207842',
+      chatKey: 'onebot11:10000',
       adapter: 'onebot11',
       workspaceDir: testDir,
       agent: {
@@ -253,7 +253,7 @@ async function runImageOutboundTests() {
       await mkdir(genDir, { recursive: true });
       const taskNoSession = {
         id: 'task_001b',
-        chatKey: 'onebot11:874207842',
+        chatKey: 'onebot11:10000',
         workspaceDir: testDir,
         turnStartedAt: Date.now(),
         agent: null, // 无会话 → 纯兜底路径
@@ -283,14 +283,14 @@ async function runImageOutboundTests() {
     console.log('\n--- 测试 4: Core sanitizeHostPaths 宿主路径脱敏 ---');
     const rawText = `给你生成好啦～一张自然优雅的室内人像 😊
 
-- **文件位置**：\`C:\\Users\\lcl\\AppData\\Roaming\\DSH Desktop\\dsh-home\\bot-gateway\\users\\onebot11-874207842\\sample_portrait.png\`
+- **文件位置**：\`C:\\Users\\someone\\AppData\\Roaming\\DSH Desktop\\dsh-home\\bot-gateway\\users\\onebot11-10000\\sample_portrait.png\`
 - **规格**：896×1200 px
 
-另外还参考了 \`C:\\Users\\lcl\\.gemini\\antigravity-cli\\scratch\\subagent_photo.jpg\` 文件。`;
+另外还参考了 \`C:\\Users\\someone\\.gemini\\antigravity-cli\\scratch\\subagent_photo.jpg\` 文件。`;
 
     const sanitized = gw.sanitizeHostPaths(rawText, testDir, extractedImages);
 
-    assert.ok(!sanitized.includes('C:\\Users\\lcl'), '不应包含 C:\\Users\\lcl 宿主绝对路径');
+    assert.ok(!sanitized.includes('C:\\Users\\'), '不应包含 C:\\Users\\ 宿主绝对路径');
     assert.ok(!sanitized.includes('AppData\\Roaming'), '不应包含 AppData\\Roaming 内部路径');
     assert.ok(sanitized.includes('sample_portrait.png'), '应保留图片文件名 sample_portrait.png');
     assert.ok(sanitized.includes('subagent_photo.jpg'), '应保留图片文件名 subagent_photo.jpg');

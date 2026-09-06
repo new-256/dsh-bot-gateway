@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { zstdDecompressSync } from 'node:zlib';
 
-const sessRoot = 'C:/Users/lcl/AppData/Roaming/DSH Desktop/dsh-home/sessions';
+const sessRoot = '~/AppData/Roaming/DSH Desktop/dsh-home/sessions';
 const needle = process.argv[2];
 const dirs = readdirSync(sessRoot, { withFileTypes: true })
   .filter((d) => d.isDirectory() && d.name.includes(needle));

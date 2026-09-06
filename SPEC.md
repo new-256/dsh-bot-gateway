@@ -7,12 +7,12 @@
 
 ## 0. 运行环境事实（已验证）
 
-- DSH 后端：Node v24.20.0（`C:\Users\lcl\AppData\Roaming\DSH Desktop\backend\node.exe`），
+- DSH 后端：Node v24.20.0（`%APPDATA%\DSH Desktop\backend\node.exe`），
   全局有 `WebSocket`（undici，仅客户端）、`fetch`、`TextEncoder/TextDecoder`、`crypto.randomUUID`、`Buffer`。
   **无 `ws` npm 包，不允许 npm install** —— 全部协议手写，只用 node: 内建 + 全局。
-- 宿主组合：`C:\Users\lcl\AppData\Roaming\DSH Desktop\dsh-home\profiles\web\cordis.patch.yml`
+- 宿主组合：`%APPDATA%\DSH Desktop\dsh-home\profiles\web\cordis.patch.yml`
   （已有 agentrouter-proxy / session-cleaner 两个本地插件先例，加载方式为 `name: './xxx.mjs'`，baseUrl = profile 目录）。
-- 本插件源码目录（canonical，被 junction 到 profile）：`C:\Users\lcl\Desktop\DSH\bot-gateway\`
+- 本插件源码目录（canonical，被 junction 到 profile）：`<DSH 工作区>\bot-gateway\`
   → junction：`profiles\web\bot-gateway` → 上述目录；组合里引用 `./bot-gateway/index.mjs`。
 - 插件**不能** import `@deepseek-ai/*` 包（不在模块解析路径上），只能用 `ctx.get(...)` 拿服务、
   node: 内建与全局。用户消息对象需要按源码形状**字面构造**（见 §3.3，实现时必须先读源码核对）。
@@ -104,7 +104,7 @@ export function apply(ctx, config) { ... }
 
 ### 3.2 实现前必读源码（agy 在写代码前核对，防止形状偏差）
 
-- `C:\Users\lcl\AppData\Roaming\DSH Desktop\backend\dsh\node_modules\@deepseek-ai\dsh\node_modules\@deepseek-ai\dsh-headless\lib\index.js`
+- `%APPDATA%\DSH Desktop\backend\dsh\node_modules\@deepseek-ai\dsh\node_modules\@deepseek-ai\dsh-headless\lib\index.js`
   —— createUserMessage 的用法、agent 驱动范式（L63-L98）。
 - `...\@deepseek-ai\dsh-llm\`（find lib 中 createUserMessage 定义）——**字面抄下用户消息对象形状**
   （预计 `{ content: [{type:'text',text}], source: {kind:'user'}, ... }`），在 util 里写
@@ -112,7 +112,7 @@ export function apply(ctx, config) { ... }
 - `...\@deepseek-ai\dsh-host-apiproxy\lib\index.js` —— session.create / session.prompt 路由：
   **重点：prompt 一个已存在（重启后恢复）的 session 时如何重新 attach agent**（预计 agents.create({sessionId}) 复用已加载 session），照抄该模式。
 - `...\@deepseek-ai\dsh-agent-loop\lib\index.js` L396-L465 —— followup/cancel/whenIdle 语义。
-- `C:\Users\lcl\AppData\Roaming\DSH Desktop\dsh-home\profiles\web\node_modules\@noob-stupid\dsh-plugin-console\lib\index.js`
+- `%APPDATA%\DSH Desktop\dsh-home\profiles\web\node_modules\@noob-stupid\dsh-plugin-console\lib\index.js`
   —— **webServer 服务挂 HTTP 路由的确切 API**（照抄其用法）。
 
 ### 3.3 Task / Chat 数据模型

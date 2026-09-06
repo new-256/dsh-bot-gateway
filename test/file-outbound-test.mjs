@@ -68,7 +68,7 @@ async function runFileOutboundTests() {
     await obAdapter.start();
     await new Promise((r) => setTimeout(r, 200));
 
-    const resPrivate = await obAdapter.sendFile({ type: 'private', id: '874207842' }, docPath);
+    const resPrivate = await obAdapter.sendFile({ type: 'private', id: '10000' }, docPath);
     assert.equal(resPrivate.ok, true, '私聊发送文件应返回 ok: true');
 
     const resGroup = await obAdapter.sendFile({ type: 'group', id: '99887766' }, docPath);
@@ -76,7 +76,7 @@ async function runFileOutboundTests() {
 
     const privatePkg = receivedWsActions.find((p) => p.action === 'upload_private_file');
     assert.ok(privatePkg, '应包含 upload_private_file 请求');
-    assert.equal(privatePkg.params.user_id, '874207842');
+    assert.equal(privatePkg.params.user_id, '10000');
     assert.ok(privatePkg.params.file.startsWith('base64://'), '文件数据应为 base64:// 格式');
     assert.equal(privatePkg.params.name, '考试真题.md', '应带原文件名');
 
@@ -86,7 +86,7 @@ async function runFileOutboundTests() {
     assert.ok(groupPkg.params.file.startsWith('base64://'), '群聊文件数据应为 base64:// 格式');
 
     // 名称覆盖
-    const resNamed = await obAdapter.sendFile({ type: 'private', id: '874207842' }, docPath, { name: '自定义名.md' });
+    const resNamed = await obAdapter.sendFile({ type: 'private', id: '10000' }, docPath, { name: '自定义名.md' });
     assert.equal(resNamed.ok, true, '自定义名称发送应成功');
     const namedPkg = receivedWsActions.filter((p) => p.action === 'upload_private_file').pop();
     assert.equal(namedPkg.params.name, '自定义名.md', '应使用自定义名称');
@@ -178,11 +178,11 @@ async function runFileOutboundTests() {
 
     const mockTask = {
       id: 'task_f',
-      chatKey: 'onebot11:874207842',
+      chatKey: 'onebot11:10000',
       workspaceDir: testDir,
       turnStartedAt: Date.now(),
     };
-    gw.chats.set('onebot11:874207842', { activeTaskId: null, sentFiles: {}, workspaceDir: testDir });
+    gw.chats.set('onebot11:10000', { activeTaskId: null, sentFiles: {}, workspaceDir: testDir });
 
     const { sendable: files, skipped } = await gw.extractTurnFiles(mockTask);
     const names = files.map((f) => f.filename);
@@ -235,7 +235,7 @@ async function runFileOutboundTests() {
     assert.ok(rb.includes('files/'), '规则手册应包含 files/ 发件盘说明');
     assert.ok(rb.includes('20MB'), '规则手册应包含 20MB 大小上限说明');
     assert.ok(rb.includes('不要把长文档内容整段糊进聊天里'), '规则手册应禁止长文糊屏');
-    const preSlim = await gw.buildTurnPreamble('onebot11:874207842');
+    const preSlim = await gw.buildTurnPreamble('onebot11:10000');
     assert.ok(!preSlim.includes('files/'), '前言不应再含静态发件盘说明');
 
     // 标注交付机制：parseFileMarkers / matchMarkedFiles / pendingTrayFiles / 前言注入
@@ -261,12 +261,12 @@ async function runFileOutboundTests() {
 
     // 待发清单（真超限 21MB 文件未登记未标注 → 在清单里且标 oversize）
     await writeFile(join(testDir, 'files', '真超大.zip'), Buffer.alloc(21 * 1024 * 1024));
-    const pend = await gw.pendingTrayFiles('onebot11:874207842');
+    const pend = await gw.pendingTrayFiles('onebot11:10000');
     assert.ok(pend.some((f) => f.filename === '真超大.zip' && f.oversize), '清单应含未发送的超限文件并标记 oversize');
     assert.ok(pend.some((f) => f.filename === '超大文件.bin' && !f.oversize), '未发送的普通文件在清单且不标 oversize');
     assert.ok(!pend.some((f) => f.filename === '报告.pdf'), '已登记台账的文件不在待发清单');
     // 逐轮轻量简报（runTurn 注入）+ 交付守则在规则手册
-    const brief = await gw.pendingTrayBrief('onebot11:874207842');
+    const brief = await gw.pendingTrayBrief('onebot11:10000');
     assert.ok(brief.startsWith('（待发文件：'), '简报格式: ' + brief.slice(0, 40));
     assert.ok(brief.includes('真超大.zip（超20MB发不出）'), '简报应含超限标注');
     assert.ok(brief.includes('[发文件:文件名]'), '简报应含标注语法提示');

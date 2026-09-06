@@ -1,10 +1,10 @@
 // 探针：QQ NT 支持哪些经典 face ID（0-104）
-// 方法：向机器人自己的 QQ（717079738，不骚扰真实用户）逐个发 [face id]，
+// 方法：向机器人自己的 QQ（SELF_QQ，不骚扰真实用户）逐个发 [face id]，
 // 再 get_msg 回读 —— face 段还在 = NT 支持；被 NapCat 丢弃/报错 = 不支持。
-// 用法: node face-nt-probe.mjs [host]（默认 172.19.110.60，WSL IP）
+// 用法: node face-nt-probe.mjs [host]（默认 127.0.0.1；WSL 部署填 WSL IP）
 // 输出: 每行 "id 支持情况"，末尾汇总 JS 数组字面量（可直接贴进 faces.js）。
-const HOST = process.argv[2] || '172.19.110.60';
-const SELF_QQ = 717079738;
+const HOST = process.argv[2] || '127.0.0.1';
+const SELF_QQ = Number(process.env.PROBE_SELF_QQ || 0);
 const ws = new WebSocket(`ws://${HOST}:3001`);
 let echoSeq = 0;
 const pending = new Map();

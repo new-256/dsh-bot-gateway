@@ -96,7 +96,7 @@
 - 微信表情库：无通道且微信不开放表情 API，不可行；QQ 收藏表情/商城大表情可经 NapCat `fetch_custom_face` 取 bot 账号收藏（需先在 QQ 客户端登录 bot 账号收藏），待需求再接。
 ### 拟人互动：先文后图节奏 + 表情包库 + 自拍人设
 - **先文后图**：runTurn 发送顺序重构 —— 文字先到，停顿 1.2-2.7 秒再发图/文件（拟人节奏：人回完话才去翻照片）；失败/超限提示改为媒体之后的跟进消息；坏会话自愈提前到媒体发送之前（修复重建重跑时媒体重复发送的隐患）。
-- **表情包库**：memes/ 目录（seedWorkspace 播种，新用户自动创建）；已为 onebot11:874207842 生成 8 张白猫 meme 风表情包（哈哈大笑/震惊/委屈/敬礼收到/生气鼓脸/瘫倒/比心/吃瓜，字幕渲染进图）。模型用 read_image 打开即自动发出（extractTurnImages 的 tool/call file_path 采集路径）。
+- **表情包库**：memes/ 目录（seedWorkspace 播种，新用户自动创建）；已为 onebot11:10**** 生成 8 张白猫 meme 风表情包（哈哈大笑/震惊/委屈/敬礼收到/生气鼓脸/瘫倒/比心/吃瓜，字幕渲染进图）。模型用 read_image 打开即自动发出（extractTurnImages 的 tool/call file_path 采集路径）。
 - **自拍人设一致性**：前言约定 soul/外观.md 为外观基准（首次自拍前创建），每次自拍沿用同一描述只换场景 —— 同一个人在不同时刻的照片。表情包定位为调味料，禁止刷屏。
 ### 全格式文件传输实测 + 大小上限修正（20MB）
 - 实测 15 种格式经 NapCat `upload_private_file` base64 通道全部可传：txt/md/pdf/docx/xlsx/pptx/mp3/wav/aac/m4a/flac/mp4/avi/mkv/zip（样本见 `test/make-format-samples.mjs`，OOXML 三件套为结构完整可打开文件，音视频为容器头合规传输桩）。

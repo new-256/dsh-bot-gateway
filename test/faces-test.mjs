@@ -124,7 +124,7 @@ async function runFacesTests() {
   await new Promise((r) => setTimeout(r, 200));
 
   // 2.1 混合内联
-  await obAdapter.sendText({ type: 'private', id: '874207842' }, '好嘞[表情:呲牙]明天说');
+  await obAdapter.sendText({ type: 'private', id: '10000' }, '好嘞[表情:呲牙]明天说');
   const m1 = received.find((p) => p.action === 'send_private_msg');
   assert.ok(m1, '应收到 send_private_msg');
   assert.deepEqual(
@@ -135,13 +135,13 @@ async function runFacesTests() {
 
   // 2.2 纯表情
   received.length = 0;
-  await obAdapter.sendText({ type: 'private', id: '874207842' }, '[表情:再见]');
+  await obAdapter.sendText({ type: 'private', id: '10000' }, '[表情:再见]');
   const m2 = received.find((p) => p.action === 'send_private_msg');
   assert.deepEqual(m2.params.message, [{ type: 'face', data: { id: 39 } }], '纯表情应为单 face 段');
 
   // 2.3 未识别名称 → 字面量
   received.length = 0;
-  await obAdapter.sendText({ type: 'private', id: '874207842' }, '看看[表情:滑稽]吧');
+  await obAdapter.sendText({ type: 'private', id: '10000' }, '看看[表情:滑稽]吧');
   const m3 = received.find((p) => p.action === 'send_private_msg');
   assert.equal(m3.params.message.length, 1);
   assert.equal(m3.params.message[0].data.text, '看看[表情:滑稽]吧', '未识别名称应保持字面量');
@@ -150,7 +150,7 @@ async function runFacesTests() {
   received.length = 0;
   const longA = '甲'.repeat(80);
   const longB = '乙'.repeat(80);
-  await obAdapter.sendText({ type: 'private', id: '874207842' }, `${longA}[表情:呲牙]${longB}`);
+  await obAdapter.sendText({ type: 'private', id: '10000' }, `${longA}[表情:呲牙]${longB}`);
   const msgs = received.filter((p) => p.action === 'send_private_msg');
   assert.ok(msgs.length >= 2, `长文应切成多条消息（实际 ${msgs.length}）`);
   const allTexts = msgs.flatMap((m) => m.params.message.filter((s) => s.type === 'text').map((s) => s.data.text)).join('');
@@ -161,7 +161,7 @@ async function runFacesTests() {
   // 2.5 face 发送被拒 → 剥掉 face 重发纯文本（丢表情保内容）
   received.length = 0;
   rejectFaces = true;
-  await obAdapter.sendText({ type: 'private', id: '874207842' }, '好嘞[表情:呲牙]明天说');
+  await obAdapter.sendText({ type: 'private', id: '10000' }, '好嘞[表情:呲牙]明天说');
   const faceMsgs = received.filter((p) => p.action === 'send_private_msg');
   assert.equal(faceMsgs.length, 2, `拒发 face 后应重发纯文本（实际 ${faceMsgs.length} 条）`);
   assert.ok(faceMsgs[0].params.message.some((s) => s.type === 'face'), '首条含 face');

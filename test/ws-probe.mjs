@@ -1,6 +1,8 @@
 // 手动测试 OneBot WS 连接
 const url = process.argv[2] || 'ws://127.0.0.1:3001';
-const wsMod = await import('file:///C:/Users/lcl/AppData/Roaming/DSH%20Desktop/backend/dsh/node_modules/@deepseek-ai/dsh/node_modules/ws/index.js');
+const { homedir } = await import('node:os');
+const appData = process.env.APPDATA || (homedir() + '/AppData/Roaming');
+const wsMod = await import(`file:///${appData.replaceAll('\\', '/').replaceAll(' ', '%20')}/DSH%20Desktop/backend/dsh/node_modules/@deepseek-ai/dsh/node_modules/ws/index.js`);
 const WebSocket = wsMod.default || wsMod.WebSocket;
 const ws = new WebSocket(url);
 const timer = setTimeout(() => { console.log('TIMEOUT 无响应'); process.exit(1); }, 10000);
