@@ -17,7 +17,7 @@
 const PLUGIN_VERSION = '0.1.0-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
-const V = '71';
+const V = '72';
 
 const { Gateway } = await import(`./lib/core.js?v=${V}`);
 const { createAdapter: createOneBotAdapter } = await import(`./lib/adapters/onebot11.js?v=${V}`);
@@ -87,6 +87,13 @@ const DEFAULTS = {
     manualCommand: true,
     /** 推送目标；留空 = onebot11.allowUsers 全部私聊 */
     pushTo: [],
+    /** 免打扰时段：时间段内不自动推送（截图照拍、滚动清理照做、/桌面 手动要图不受限）；
+     *  期间新图只入档，结束后不积压补发 */
+    dnd: {
+      enabled: false,
+      start: '23:00',   // HH:mm，可跨零点（如 23:00 → 08:00）
+      end: '08:00',     // 与 start 相同视为关闭
+    },
   },
   /** 多媒体入库：用户发来的图片/文档/语音/视频抓进其工作区（沙箱内），
    *  按月分区落盘 + data/media/index.jsonl 追加索引（agent 用 read_image/read/grep 自取）。 */

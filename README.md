@@ -13,8 +13,12 @@
   QQ 官方用户可在 5 分钟被动窗口内发 `/桌面` 按需要一张。
 - 截图落盘在 `dsh-home/bot-gateway/screen-shots/`，滚动保留最近 `keepLast`（默认 60）张。
 - 任意通道发 `/桌面`（或 `/desktop`）可立即要一张当前桌面截图。
+- **免打扰时段**（`dnd: { enabled, start, end }`，如 `23:00 → 08:00`，可跨零点）：
+  时段内不自动推送 —— 截图照拍、滚动保留照做，期间新图只存档，时段结束后也不会
+  积压补发（整段静默）；补发队列同样冻结到时段外；`/桌面` 手动要图不受限。
 - 捕获依赖 electron.exe：默认自动探测 DSH 桌面工作区
-  （`Desktop\DSH\node_modules\electron\dist\electron.exe`），也可用 `electronPath` 显式指定。
+  （`Desktop\DSH\node_modules\electron\dist\electron.exe`），也可用 `electronPath` 显式指定，
+  或设环境变量 `BOT_GATEWAY_ELECTRON` / `DSH_WORKSPACE`。
 
 把 QQ（NapCat / OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接入 DSH：
 在手机聊天软件里发一条消息，就能创建任务、续聊、查进度、停止任务 —— 与本地任务拥有完全相同的权限与模型能力。
