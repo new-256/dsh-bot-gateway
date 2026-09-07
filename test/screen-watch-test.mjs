@@ -126,4 +126,17 @@ try {
   watch.stop();
 }
 
+console.log('\n=== requestShot：现拍现等（真实时钟，捕获进程不在）===');
+{
+  // 捕获进程不在（bogus electronPath）→ stdin 指令跳过，靠"请求后新落盘的文件"识别
+  setTimeout(() => { put('h.png').catch(() => {}); }, 600);
+  const t0 = Date.now();
+  const fresh1 = await watch.requestShot(6000);
+  ok(Boolean(fresh1) && fresh1.endsWith('h.png'), '请求之后新落盘的文件被识别（不吃上一周期的存货）');
+  ok(Date.now() - t0 < 5000, '新文件出现即返回，不干等超时');
+  // 无新文件 → 超时回落目录最新一张（尽力而为）
+  const fresh2 = await watch.requestShot(400);
+  ok(Boolean(fresh2) && fresh2.endsWith('h.png'), '捕获进程不在/无新文件时超时回落最新一张');
+}
+
 console.log(`\n=== screen-watch 免打扰测试全部通过（${passed} 项）===\n`);

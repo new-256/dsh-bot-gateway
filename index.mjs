@@ -17,7 +17,7 @@
 const PLUGIN_VERSION = '0.1.0-beta';
 
 /** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
-const V = '72';
+const V = '73';
 
 const { Gateway } = await import(`./lib/core.js?v=${V}`);
 const { createAdapter: createOneBotAdapter } = await import(`./lib/adapters/onebot11.js?v=${V}`);
