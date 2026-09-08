@@ -7,6 +7,23 @@
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
 ## [Unreleased]
+### npm 标准包化（按 DSH 规范重构，0.2.0-beta）
+- **可通过正常 npm 渠道安装**：`dsh plugin --profile <name> add dsh-bot-gateway`
+  （或 `npm i dsh-bot-gateway`），组合里以**单行裸包名**挂载
+  `name: dsh-bot-gateway` —— 宿主半边 = 包 `main`（index.mjs），浏览器半边 =
+  package.json `dsh.client` 声明 + `exports["./client"]`（client.js），无需单独的
+  client 行与 `client-entry.mjs` 空占位（已删除）。
+- package.json 对齐规范：`main` / `exports` / `files` 白名单 / `keywords` /
+  `engines` / `dsh.client` / `dsh.compat`（对照 dsh-model-status 同构）；发布范围
+  27 文件 217.8kB（无测试无探针）。
+- **退役 `?v=` 缓存链**：lib 与测试全部改为普通 import；`index.mjs` 的 `V` 常量、
+  `gateway.deployV`、webui 状态里的 `deployV` 字段全部移除（版本 = package.json）。
+- 运行时数据路径保持 dsh-home 回退（settings/state/tasks 未注入 config 时按
+  `$DSH_HOME/bot-gateway/` 推导）—— 裸包名行零配置开箱即用。
+- 本机部署从 file:// 开发态迁到 npm 安装态：`dsh-home/node_modules/dsh-bot-gateway`
+  真实包目录（本地 tgz 安装，profiles/web 有 junction 镜像），组合行已换裸包名。
+- 文档：README 新增「安装（正常 npm 渠道）」章节，改代码/双半边/复现流程章节
+  全部改写为 npm 发布流；SPEC「运行环境事实」同步。
 ### /桌面 现拍现发 + 锁屏改抓应用实时画面
 - **`/桌面` 即时拍摄**：旧实现发"目录里最新一张"（上一周期的存货，最长滞后一个
   捕获间隔）；现改为 `requestShot` —— 向捕获进程发 `shot` 指令、等"请求之后新落盘"

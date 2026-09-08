@@ -1,5 +1,5 @@
 // 探针 2：NapCat 快速登录列表 + 当前登录账号
-import { NapCatClient } from '../lib/napcat.js?v=63';
+import { NapCatClient } from '../lib/napcat.js';
 
 const token = process.argv[2];
 const client = new NapCatClient({ url: 'http://127.0.0.1:6099', token });

@@ -13,8 +13,8 @@ import { strict as assert } from 'node:assert';
 
 import {
   UserStore, PERSONAS, DEFAULT_PERSONA, applySessionPolicy, sanitizeFolderName,
-} from '../lib/users.js?v=63';
-import { RULEBOOK_VERSION, RULEBOOK_MARKER } from '../lib/rulebook.js?v=63';
+} from '../lib/users.js';
+import { RULEBOOK_VERSION, RULEBOOK_MARKER } from '../lib/rulebook.js';
 
 const results = [];
 async function test(name, fn) {

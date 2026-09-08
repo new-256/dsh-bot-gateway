@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { createAdapter as createOneBotAdapter } from '../lib/adapters/onebot11.js';
 import { createAdapter as createTgAdapter } from '../lib/adapters/telegram.js';
-import { buildRulebook } from '../lib/rulebook.js?v=11';
+import { buildRulebook } from '../lib/rulebook.js';
 import { createAdapter as createFeishuAdapter } from '../lib/adapters/feishu.js';
 import { createWsServer } from '../lib/util.js';
 import { Gateway } from '../lib/core.js';

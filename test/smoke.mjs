@@ -5,8 +5,8 @@
  *              持久化写盘与重载。
  */
 
-import { Gateway } from '../lib/core.js?v=11';
-import { buildRulebook, RULEBOOK_VERSION, RULEBOOK_MARKER } from '../lib/rulebook.js?v=11';
+import { Gateway } from '../lib/core.js';
+import { buildRulebook, RULEBOOK_VERSION, RULEBOOK_MARKER } from '../lib/rulebook.js';
 import { rm, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

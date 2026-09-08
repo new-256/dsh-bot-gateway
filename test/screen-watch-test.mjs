@@ -3,12 +3,12 @@
 //       补发队列冻结与唤醒、/桌面 手动要图不受限、status 投影）。
 // 运行无需真实 Electron / OneBot —— 捕获进程走降级路径（electronPath 指向不存在文件），
 // 适配器用 fake，时钟注入固定时刻；补发队列的 15s 重试延迟通过临时接管 Date.now 确定化。
-// import 戳与 index.mjs 的 V 保持同步（?v=72）。
+// import 戳与 index.mjs 的 V 保持同步（）。
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inDndWindow, createScreenWatch } from '../lib/screen-watch.js?v=72';
+import { inDndWindow, createScreenWatch } from '../lib/screen-watch.js';
 
 const T = (h, m = 0) => new Date(`2026-09-06T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`);
 

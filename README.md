@@ -1,6 +1,34 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.1.0-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.2.0-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+
+## 安装（正常 npm 渠道）
+
+插件是标准 npm 包 **`dsh-bot-gateway`**（零运行时依赖，Cordis 宿主插件，宿主 + 浏览器双半边一体）：
+
+```bash
+# 方式 A（官方 channels，推荐）：装进 DSH profile 后重启 DSH
+dsh plugin --profile <profile名> add dsh-bot-gateway
+
+# 方式 B（从本地 tgz 安装，发布前验证用）：
+dsh plugin --profile <profile名> add ./dsh-bot-gateway-<版本>.tgz
+
+# 方式 C（手工，任意 DSH 版本）：装进 profile 的 node_modules 后重启
+npm i dsh-bot-gateway        # 在 <dsh-home> 或 profiles/<name> 下执行
+```
+
+然后在机器级组合 `<dsh-home>\cordis.patch.yml` 挂载（零配置开箱即用，运行时数据默认落
+`$DSH_HOME/bot-gateway/`；需要自定义路径才写 config）：
+
+```yaml
+- insert:
+    - id: bot-gateway
+      name: dsh-bot-gateway
+      # config: { tasksRoot, statePath, settingsPath }  可选，默认 dsh-home/bot-gateway/
+```
+
+版本升级：发布新版 → `dsh plugin --profile <name> add dsh-bot-gateway@<新版本>` → 重启 DSH。
+改源码 = 改仓库发布新版（npm 标准流），不再有 junction / `?v=` 热重载（见「六、改代码」）。
 
 ## 桌面截图监控（desktopWatch）
 
@@ -33,7 +61,8 @@
 
 | 插件版本 | 适配 DSH 版本 | 说明 |
 |---|---|---|
-| `0.1.0-beta` | **0.1.2-rc.1**（实测） | 桌面截图监控 / 多媒体承载 / AGENTS.md 规则手册 / QFace 表情真值 / 联络官派发 |
+| `0.2.0-beta` | **0.1.2-rc.1**（实测） | npm 标准包重构（`main`=宿主入口、`exports["./client"]`、单裸包名行挂载，无 junction/`?v=`）；含 0.1.0-beta 全部能力：桌面截图监控（现拍 + 锁屏处理）/ 免打扰时段 / 多媒体承载 / AGENTS.md 规则手册 / QFace 表情真值 / 联络官派发 |
+| `0.1.0-beta` | **0.1.2-rc.1**（实测） | 桌面截图监控 / 多媒体承载 / AGENTS.md 规则手册 / QFace 表情真值 / 联络官派发（file:// `/v=` 挂载时代） |
 | `0.0.6-beta` ~ `0.0.7-beta` | **0.1.2-alpha.4**（实测） | 浏览器半边适配 0.1.2 的按包名注册机制（工厂 id `dsh-bot-gateway`）；宿主半边兼容 0.1.1-rc.2 |
 | `0.0.1-beta` ~ `0.0.5-beta` | **0.1.1-rc.2**（实测） | 发布时仅存在该 DSH 版本；装在 0.1.2 上宿主半边可用，但 GUI 设置分区不会出现（client 工厂 id 与 0.1.2 花名册行 id 不匹配） |
 
@@ -47,8 +76,8 @@
 > 备用直达：`http://127.0.0.1:<后端端口>/bot-gateway/`。
 
 > **项目特性**：零 npm 依赖（全部协议手写，仅用 node: 内建与全局 API）；
-> 源码即插件（Cordis 宿主插件，junction 挂进 dsh-home，宿主 + 浏览器双半边）；
-> 10 组离线单测 + jsQR 解码回环验证。
+> npm 标准包（Cordis 宿主插件，`main` 即宿主入口，单裸包名行 = 宿主 + 浏览器双半边）；
+> 13 组离线单测 + jsQR 解码回环验证。
 
 ```
 ┌─────────────┐   OneBot v11 WS    ┌──────────────────────────────────┐
@@ -63,7 +92,7 @@
                                                   独立工作目录，权限继承宿主）
 ```
 
-- **源码**：`<bot-gateway 源码目录>`（通过 junction 挂进 `dsh-home\profiles\web\`）
+- **源码仓库**：`C:\Users\lcl\Desktop\DSH\bot-gateway\`（git，发布源；npm 包从它构建）
 - **控制台（主入口）**：DSH GUI「设置 ⚙」→「机器人网关」分区（推荐，端口无关）；
   **备用直达**：`http://127.0.0.1:<后端端口>/bot-gateway/` —— 每个平台一个独立设置页：
   📊 总览（平台状态 + 任务列表）｜🐱 QQ 个人号（NapCat 安装/扫码/OneBot11）｜🤖 QQ 官方机器人｜✈️ Telegram｜🐦 飞书｜💬 钉钉｜⚙️ 通用设置（模型/任务参数）
@@ -257,25 +286,26 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 
 ---
 
-## 六、改代码 & 热重载
+## 六、改代码 & 版本升级
 
-**改 `cordis.patch.yml` 里的 config**：保存即自动热重载，无需动版本号。
+**改运行配置（推荐方式）**：看板设置页保存即 reconfigure 热生效，或改 `cordis.patch.yml`
+里本条的 config 保存即热重载 —— 两者都无需动版本号。
 
-**看板设置页改配置**：保存即 reconfigure 热生效（推荐方式）。
+**改源码 / 版本升级**：插件已是 npm 标准包，采用标准发布流，**不再有 `?v=` 缓存链**：
 
-**改 `.mjs` 源码**：Node ESM 模块缓存按「URL + query」键控，必须全局 bump 版本号绕开缓存：
+```bash
+# 1. 改源码（git 仓库），跑测试
+npm test
+# 2. 发布新版本（package.json version + index.mjs PLUGIN_VERSION 同步）
+npm pack            # 本地 tgz 验证（files 白名单，见 package.json）
+npm publish         # 需要 npm 登录（npm adduser / token）
+# 3. 目标机安装新版本后重启 DSH
+dsh plugin --profile <name> add dsh-bot-gateway
+```
 
-1. 把 `index.mjs` 的 `const V = 'N'` 改为 `N+1`
-2. 把 `lib/*.js`、`lib/adapters/*.js` 里所有 `?v=N` 改为 `?v=N+1`
-3. 把 `cordis.patch.yml` 里入口 `./bot-gateway/index.mjs?v=M` 改为 `?v=M+1`
-4. 等 5~10 秒（看板右上角版本号 / `api/status` 的 `pluginVersion` 变化即为生效）
-
-> ⚠️ **两颗已踩过的雷（0.0.4 / 0.0.6 各一次）**：
-> ① 只做第 3 步不做第 1、2 步 —— 入口重新导入了，但 `lib/*.js` 仍命中旧
-> 缓存，改动**静默不生效**（改 lib 必须 bump `V`）；
-> ② DSH 0.1.2 的 `watchUserPatches` 在连续多次热重载后可能停摆（后续 bump
-> 无声无效）—— 第 4 步的版本号确认**不可跳过**，未生效就重启 DSH Desktop
-> （冷启动必读最新组合，无此问题）。
+> 为什么没有热重载了：ESM 缓存按 URL 键控，`?v=` 机制曾在 file:// 开发态下绕过缓存；
+> npm 包的标准做法是「安装新版本 → 重启」（DSH 冷启动必读最新代码，无缓存问题）。
+> 本机当初的 junction 开发挂载已退役，源码目录只作为发布源使用。
 
 诊断利器：`<dsh-home>\bot-gateway\debug.log` 记录 agent 挂载、每轮事件数、被循环吞掉的
 `agent/error`——排查"任务没反应"先看它。
@@ -286,57 +316,49 @@ Xvfb 虚拟屏 → Linux QQ）。端口经 WSL2 localhost 转发暴露 `3001`（
 
 ### 7.0 项目与版本管理
 
-- **产品版本**：`index.mjs` 的 `PLUGIN_VERSION`（语义化版本，如 `0.0.2-beta`）——
+- **产品版本**：`package.json` `version` 与 `index.mjs` 的 `PLUGIN_VERSION`（发布时同步）——
   看板徽标 / `/api/status` / 启动日志展示；变更记录在 `CHANGELOG.md`
-- **模块缓存版本**：`index.mjs` 的 `V`（纯数字递增）—— 仅用于源码热重载的
-  import 查询串，与产品版本无关
-- **测试**：`npm test` 跑全部 7 组离线套件（脚本清单见 package.json）
+- **测试**：`npm test` 跑全部 13 组离线套件（脚本清单见 package.json）
 - **入库范围**：源码 + 文档 + 测试；`runtime-data/`（含 token 的运行时状态）与
   `test/jsQR.cjs`（第三方测试依赖）已由 .gitignore 排除
+- **发布范围**：`package.json` `files` 白名单（宿主入口 + client + lib/ + 文档），
+  测试与探针不随包发布
 
 ### 7.1 双半边架构（宿主 + 浏览器）
 
-插件由组合树的**两行**组成（都在 **`<dsh-home>\cordis.patch.yml` 机器级补丁层** ——
+插件由组合树的**一行**组成（在 **`<dsh-home>\cordis.patch.yml` 机器级补丁层** ——
 注意不是 `profiles\web\cordis.patch.yml`：DSH Desktop 桌面壳在后端启动失败时会把
 整个 profiles 目录隔离为 `profiles.broken-<时间戳>` 并重建，profile 级补丁会随之丢失；
 机器级补丁不受影响，重启后始终生效）：
 
 | 行 | name | 作用 |
 |---|---|---|
-| `bot-gateway` | `file:///C:/.../bot-gateway/index.mjs?v=N` | 宿主半边：全部适配器/NapCat 托管/看板路由。`?v=N` bump 即热重载 |
-| `bot-gateway-client` | `bot-gateway`（裸包名） | 浏览器半边载体（**仅 DSH ≤0.1.1 需要**）：让 client-modules 扫描到 `dsh.client` 声明，把 `client.js` 纳入 `window.__DSH_BOOT__` 花名册 |
+| `bot-gateway` | `dsh-bot-gateway`（裸包名） | 一行两半边：宿主 = 包 `main`（`index.mjs`，全部适配器/NapCat 托管/看板路由）；浏览器 = client-modules 按名扫描 `package.json` 的 `dsh.client` 声明，经 `exports["./client"]` 把 `client.js` 纳入花名册 |
 
-**DSH 0.1.2 起浏览器半边的注册机制变了**（0.0.6-beta 适配）：
+**浏览器半边注册机制（0.1.2+）**：
 
-- 0.1.1：只有裸包名行能触发扫描，花名册行 id = 条目名 `bot-gateway`；
-- 0.1.2：client-modules 从**每个** Loader 条目定位 `package.json`（`file://`
-  路径行经 `nearestPackage` 走查命中本包），按清单名 **`dsh-bot-gateway`**
-  注册 —— 裸包名行因 `name` 与条目名不一致而自动失效（保留无害，作 0.1.1
-  回退路径）；
-- 因此 `client.js` 的工厂注册 id 与 `slots.register` 分区 id 必须是
+- client-modules 从 Loader 条目定位 `package.json`（裸包名行直指
+  `<dsh-home>\node_modules\dsh-bot-gateway\package.json`），按清单名
+  **`dsh-bot-gateway`** 注册浏览器半边 —— 无需单独的 client 行
+  （旧 0.1.1 时代需要 `client-entry.mjs` 空占位 + 第二行，已随 npm 化废弃）；
+- `client.js` 的工厂注册 id 与 `slots.register` 分区 id 必须是
   **`dsh-bot-gateway`**（= 包清单 `name`）：0.1.2 的 `arrive()` 严格要求
   工厂注册 id === 花名册行 id，不匹配时设置分区**静默缺失**；
-- 分发 URL 也从 `/plugins/<id>/client.js` 改为组合 URL
-  （`/plugins/??<id>/client.js&rev=<rev>`，rev 为不透明分配值）—— 对插件
-  透明，但外部无法再靠探测 URL 验证注册，用 `/bot-gateway/api/client`
+- 分发 URL 为组合 URL（`/plugins/??<id>/client.js&rev=<rev>`，rev 为不透明分配值）——
+  对插件透明，外部无法靠探测 URL 验证注册，用 `/bot-gateway/api/client`
   自证（见上文适配表）。
 
 - `client.js`（浏览器 bundle）：经典脚本 + `__ModuleLoader__.load` CJS 工厂，
   `require("react")` / slots 服务取自 shell 静态种子表；向 `settings.section`
   插槽注册「机器人网关」分区（order=5），内容为同源 iframe 内嵌 `/bot-gateway/`
-- `client-entry.mjs`：裸包名行的宿主入口，**必须空操作**（防止同一插件被两个
-  行名加载成两份实例）
-- 解析路径：`<dsh-home>\node_modules\bot-gateway` junction → 本源码目录
+- 解析路径：`<dsh-home>\node_modules\dsh-bot-gateway\`（npm 标准包布局；
+  `profiles\<name>\node_modules` 可放 junction 镜像保证 profile 解析稳定）
 - **启动自检日志**：每次挂载/卸载/挂路由写入 `<dsh-home>\bot-gateway\boot.log`
   （后端 stderr 对桌面用户不可见；启动后若看板 404，先看这个文件定位）
 
-**在新机器上复现**（三步，junction 无需管理员权限）：
-```powershell
-# 1. 裸包名解析：机器级 node_modules junction
-New-Item -ItemType Junction -Path "<dsh-home>\node_modules\bot-gateway" -Target "<本仓库路径>"
-# 2. <dsh-home>\cordis.patch.yml 追加上表两行（宿主行用 file:/// URL 指向 index.mjs）
-# 3. 改源码后热重载：bump 机器级 patch 里宿主行的 ?v=N（浏览器半边刷新页面即生效）
-```
+**在新机器上安装**（见文首「安装（正常 npm 渠道）」）：`dsh plugin --profile <name> add
+dsh-bot-gateway`（或 `npm i dsh-bot-gateway` 装进 profile 的 node_modules），再在机器级
+patch 加裸包名行，重启 DSH 生效。
 
 **启动可靠性（0.0.3-beta 关键修复）**：看板路由用 `ctx.inject(['webServer'], …)`
 子纤维注册 —— webServer 是异步就绪的服务（listen + webStartup 依赖链），启动竞态下

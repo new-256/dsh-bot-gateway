@@ -1,5 +1,5 @@
 // 探针：查询 NapCat WebUI 登录态（用插件自己的客户端，wsl 环境下用 localhost 直连）
-import { NapCatClient } from '../lib/napcat.js?v=63';
+import { NapCatClient } from '../lib/napcat.js';
 
 const token = process.argv[2];
 if (!token) { console.error('用法: node napcat-probe.mjs <token>'); process.exit(1); }

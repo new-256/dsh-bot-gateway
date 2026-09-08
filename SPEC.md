@@ -10,13 +10,17 @@
 - DSH 后端：Node v24.20.0（`%APPDATA%\DSH Desktop\backend\node.exe`），
   全局有 `WebSocket`（undici，仅客户端）、`fetch`、`TextEncoder/TextDecoder`、`crypto.randomUUID`、`Buffer`。
   **无 `ws` npm 包，不允许 npm install** —— 全部协议手写，只用 node: 内建 + 全局。
-- 宿主组合：`%APPDATA%\DSH Desktop\dsh-home\profiles\web\cordis.patch.yml`
-  （已有 agentrouter-proxy / session-cleaner 两个本地插件先例，加载方式为 `name: './xxx.mjs'`，baseUrl = profile 目录）。
-- 本插件源码目录（canonical，被 junction 到 profile）：`<DSH 工作区>\bot-gateway\`
-  → junction：`profiles\web\bot-gateway` → 上述目录；组合里引用 `./bot-gateway/index.mjs`。
+- 宿主组合：`%APPDATA%\DSH Desktop\dsh-home\cordis.patch.yml`（机器级补丁层；另有
+  `profiles\web\cordis.patch.yml` profile 级 —— 桌面壳启动失败时 profiles 会被隔离重建，
+  故本插件行放在机器级）。
+- 本插件以 **npm 标准包**形态安装（0.2.0-beta 起，此前为 file:// 开发态 + junction）：
+  包 `dsh-bot-gateway` 装进 `<dsh-home>\node_modules\`（profiles\<name>\node_modules 可放
+  junction 镜像），组合里以**裸包名**一行挂载：`name: dsh-bot-gateway`（宿主 = 包 main
+  `index.mjs`；浏览器半边 = `dsh.client` 声明 + `exports["./client"]`）。
 - 插件**不能** import `@deepseek-ai/*` 包（不在模块解析路径上），只能用 `ctx.get(...)` 拿服务、
   node: 内建与全局。用户消息对象需要按源码形状**字面构造**（见 §3.3，实现时必须先读源码核对）。
-- 改 .mjs 内容**不会热重载**；改 cordis.patch.yml 里本条目的 config 会触发该插件重载。
+- 改 .mjs 内容**不会热重载**（旧 file:// 时代的 `?v=` 缓存链已随 npm 化废弃）；
+  改 cordis.patch.yml 里本条目的 config 会触发该插件重载；版本升级 = 安装新包后重启。
   插件的 `apply` 必须幂等、可清理（ctx.effect 反注册一切）。
 
 ## 1. 文件布局

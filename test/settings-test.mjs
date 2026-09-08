@@ -20,8 +20,8 @@ async function runAsyncTest(name, fn) {
     throw e;
   }
 }
-import { SettingsStore, deepMerge } from '../lib/settings.js?v=11';
-import { createNapCatProcessManager } from '../lib/napcat-process.js?v=11';
+import { SettingsStore, deepMerge } from '../lib/settings.js';
+import { createNapCatProcessManager } from '../lib/napcat-process.js';
 import { apply } from '../index.mjs';
 import { readFile, rm, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

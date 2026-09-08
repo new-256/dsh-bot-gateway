@@ -11,7 +11,7 @@ import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MediaStore } from '../lib/media.js?v=63';
+import { MediaStore } from '../lib/media.js';
 
 const log = { info: () => {}, warn: () => {}, error: () => {} };
 let passed = 0;

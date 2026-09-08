@@ -1,35 +1,32 @@
 /**
  * @file index.mjs
- * @description DSH Bot Gateway 宿主插件入口文件。
+ * @description DSH Bot Gateway 宿主插件入口文件（npm 标准包）。
  *              全量集成 OneBot11、QQ 官方机器人、Telegram、飞书与钉钉 5 大平台适配器，
  *              支持 NapCatQQ 一键安装与进程托管，支持 settings.json 持久化与运行时热生效 (reconfigure)。
  *
- * ⚠️ 热重载机制（重要，改源码时必读）：
- * Node ESM 模块缓存按完整 URL（含 query）键控。cordis.patch.yml 里入口带 `?v=N`，
- * bump 入口版本只会重新求值本文件；所有 import（含 lib 内部互相 import）都必须
- * 统一携带相同的 ?v=N 才能整体绕开旧缓存。
- * 【改任何源码后的热重载步骤】把全部文件里的 `?v=N` 全局替换为 `?v=N+1`
- * （本文件 V 常量、lib/*.js 与 lib/adapters/*.js 内部的 import、cordis.patch.yml 入口），
- * 三处缺一不可。只改 config 则无需 bump，loader 自动重挂。
+ * 安装（正常 npm 渠道）：`dsh plugin --profile <name> add dsh-bot-gateway`（或
+ * `npm i dsh-bot-gateway` 装进 profile 的 node_modules），然后在组合里以裸包名挂载：
+ *   - id: bot-gateway
+ *     name: dsh-bot-gateway
+ * 宿主半边 = 本文件（package.json main）；浏览器半边 = package.json 的 dsh.client 声明
+ * + `./client` 导出（client.js）。运行时数据（settings/state/tasks/用户工作区）默认落在
+ * `$DSH_HOME/bot-gateway/`，零配置开箱即用；版本更新 = 安装新版本包后重启 DSH。
  */
 
-/** 产品版本号（语义化版本，对外展示/发布管理用；变更记录见 CHANGELOG.md） */
-const PLUGIN_VERSION = '0.1.0-beta';
+/** 产品版本号（语义化版本，对外展示/发布管理用；发布时与 package.json version 同步） */
+const PLUGIN_VERSION = '0.2.0-beta';
 
-/** 模块版本：每次修改任一源码文件后 +1（同步 bump lib 内部 import 与 patch.yml） */
-const V = '73';
-
-const { Gateway } = await import(`./lib/core.js?v=${V}`);
-const { createAdapter: createOneBotAdapter } = await import(`./lib/adapters/onebot11.js?v=${V}`);
-const { createAdapter: createQqOfficialAdapter } = await import(`./lib/adapters/qqofficial.js?v=${V}`);
-const { createAdapter: createTelegramAdapter } = await import(`./lib/adapters/telegram.js?v=${V}`);
-const { createAdapter: createFeishuAdapter } = await import(`./lib/adapters/feishu.js?v=${V}`);
-const { createAdapter: createDingtalkAdapter } = await import(`./lib/adapters/dingtalk.js?v=${V}`);
-const { NapCatClient } = await import(`./lib/napcat.js?v=${V}`);
-const { createWebuiHandler } = await import(`./lib/webui.js?v=${V}`);
-const { createLogger } = await import(`./lib/util.js?v=${V}`);
-const { SettingsStore, deepMerge } = await import(`./lib/settings.js?v=${V}`);
-const { createNapCatProcessManager } = await import(`./lib/napcat-process.js?v=${V}`);
+import { Gateway } from './lib/core.js';
+import { createAdapter as createOneBotAdapter } from './lib/adapters/onebot11.js';
+import { createAdapter as createQqOfficialAdapter } from './lib/adapters/qqofficial.js';
+import { createAdapter as createTelegramAdapter } from './lib/adapters/telegram.js';
+import { createAdapter as createFeishuAdapter } from './lib/adapters/feishu.js';
+import { createAdapter as createDingtalkAdapter } from './lib/adapters/dingtalk.js';
+import { NapCatClient } from './lib/napcat.js';
+import { createWebuiHandler } from './lib/webui.js';
+import { createLogger } from './lib/util.js';
+import { SettingsStore, deepMerge } from './lib/settings.js';
+import { createNapCatProcessManager } from './lib/napcat-process.js';
 import { resolve, dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { appendFile, writeFile, stat, cp, mkdir } from 'node:fs/promises';
@@ -214,8 +211,7 @@ function validateAndMergeConfig(userConfig) {
 async function mountAdapters(ctx, config, log, napcatManager) {
   log.info('正在实例化与构建 Gateway 核心...');
   const gateway = new Gateway(ctx, config);
-  gateway.version = PLUGIN_VERSION;    // package.json 版本（发布语义）
-  gateway.deployV = V;                 // 本次部署的代码版本（cache-buster，逐次递增）
+  gateway.version = PLUGIN_VERSION; // package.json 版本（发布语义）
 
   // wsl 模式下 WSL2 的 localhost 转发中继不可靠（端口转发会静默失效导致 WS 1006 断连），
   // 把 127.0.0.1/localhost 端点改写为 WSL 虚拟机 IP 直连；其余模式原样返回
