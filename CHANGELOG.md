@@ -7,6 +7,16 @@
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
 ## [Unreleased]
+### 设置页面 UI 与 DSH 主题对齐（0.2.1-beta）
+- **主题令牌桥接**：看板以同源 iframe 内嵌于 DSH「设置 → 机器人网关」分区，
+  现从父文档继承 `--dsw-*` 设计令牌（底色/文字层级/边框层级/状态色/主按钮/字体等
+  23 项）—— 暗色、亮色、任意换肤**实时跟随** DSH 外观（MutationObserver 监听
+  主题属性切换），不再是一套自绘深色皮肤。
+- 全部手写色值重构为 `var(--dsw-alias-*, <原色fallback>)`：独立打开
+  `/bot-gateway/`（非 iframe）时走向 fallback 深色，观感不变。
+- 内嵌态看板底色改透明（`body.dsh-embedded`），面板自身层级背景透出，衔接自然。
+- 按钮/徽标白字、危险按钮红等同样映射到对应令牌（label-primary-inverted、
+  state-error-primary）；字体接入 `--dsw-font-family`。
 ### npm 标准包化（按 DSH 规范重构，0.2.0-beta）
 - **可通过正常 npm 渠道安装**：`dsh plugin --profile <name> add dsh-bot-gateway`
   （或 `npm i dsh-bot-gateway`），组合里以**单行裸包名**挂载
