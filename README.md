@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.2.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.2.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)，交接手册见 [HANDOVER.md](./HANDOVER.md)）
 
 ## 安装（正常 npm 渠道）
 
@@ -95,7 +95,7 @@ npm i dsh-bot-gateway        # 在 <dsh-home> 或 profiles/<name> 下执行
                                                   独立工作目录，权限继承宿主）
 ```
 
-- **源码仓库**：`C:\Users\lcl\Desktop\DSH\bot-gateway\`（git，发布源；npm 包从它构建）
+- **源码仓库**：`C:\Users\lcl\Desktop\DSH插件开发\DSH Bot\`（git，发布源；npm 包从它构建）
 - **控制台（主入口）**：DSH GUI「设置 ⚙」→「机器人网关」分区（推荐，端口无关）；
   **备用直达**：`http://127.0.0.1:<后端端口>/bot-gateway/` —— 每个平台一个独立设置页：
   📊 总览（平台状态 + 任务列表）｜🐱 QQ 个人号（NapCat 安装/扫码/OneBot11）｜🤖 QQ 官方机器人｜✈️ Telegram｜🐦 飞书｜💬 钉钉｜⚙️ 通用设置（模型/任务参数）
