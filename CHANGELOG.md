@@ -6,13 +6,37 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
-## [Unreleased]
-### 新增 /pair 手机配对命令（0.2.2-beta）
+## [0.2.3-beta] - 2026-10-06
+
+> **适配 DSH：0.1.7-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 兼容更新（适配 DSH 0.1.7-rc.1）
+- **实测并声明适配 DSH 0.1.7-rc.1**：全部宿主服务依赖（webServer / clientModules /
+  sessionTitle / agents / agentDefaultModel / agentPresets / sessionPersistence /
+  sessions）与浏览器半边契约（client-modules 按 `dsh.client.platform` 扫描、
+  `slots.register("settings.section")` 设置分区、`--dsw-*` 主题令牌）逐项核对
+  0.1.7 实现，全部一致；`dsh.compat.testedDshVersion` 0.1.2-rc.1 → **0.1.7-rc.1**。
+- **运行实证**：0.2.2-beta 已在 0.1.7-rc.1 上连续冷启动挂载成功（boot.log
+  2026-10-06 记录：webServer 就绪 + 适配器装配完成），本版即为该状态的正式声明。
+- **前瞻说明**：/pair 依赖的 `mobileCompanion` 服务在 0.1.7-rc.1 尚不存在（未发布），
+  命令会友好提示「未安装 dsh-mobile-companion 插件」——代码就绪，待 DSH 发布该
+  服务后即可生效；0.2.0-rc.2（npm latest）升级前需复测本插件契约（见交接文档）。
+
+## [0.2.2-beta] - 2026-10-06
+
+> **适配 DSH：0.1.7-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 新增 /pair 手机配对命令
 - **新增 `/pair` 命令（别名 `/配对`、`/mobile`）**：调用 Cordis `mobileCompanion` 服务的 `pairingInfo()` 接口获取局域网直连地址、深链与配对二维码并发送给用户。未安装插件时友好提示前往插件市场安装。
 - **最高权限安全闸门**：配对信息包含主机访问令牌，严格限制仅限全局管理员人格（`danger-full-access`）私聊获取，群聊与普通受限人格自动拦截。
 - **跨渠道二维码出站**：使用 PNG Buffer 调用适配器 `sendImage`（OneBot11 base64 / Telegram sendPhoto 原生兼容），并附带规范指引文字消息（含深链与浏览器访问地址）。
+- 新增 `test/pair-command-test.mjs`（14 套件全绿）。
 
-### 设置页面 UI 与 DSH 主题对齐（0.2.1-beta）
+## [0.2.1-beta] - 2026-09-09
+
+> **适配 DSH：0.1.2-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 设置页面 UI 与 DSH 主题对齐
 - **主题令牌桥接**：看板以同源 iframe 内嵌于 DSH「设置 → 机器人网关」分区，
   现从父文档继承 `--dsw-*` 设计令牌（底色/文字层级/边框层级/状态色/主按钮/字体等
   23 项）—— 暗色、亮色、任意换肤**实时跟随** DSH 外观（MutationObserver 监听
@@ -22,6 +46,11 @@
 - 内嵌态看板底色改透明（`body.dsh-embedded`），面板自身层级背景透出，衔接自然。
 - 按钮/徽标白字、危险按钮红等同样映射到对应令牌（label-primary-inverted、
   state-error-primary）；字体接入 `--dsw-font-family`。
+
+## [0.2.0-beta] - 2026-09-08
+
+> **适配 DSH：0.1.2-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
 ### npm 标准包化（按 DSH 规范重构，0.2.0-beta）
 - **可通过正常 npm 渠道安装**：`dsh plugin --profile <name> add dsh-bot-gateway`
   （或 `npm i dsh-bot-gateway`），组合里以**单行裸包名**挂载

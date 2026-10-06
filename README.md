@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.2.0-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
+**版本：`0.2.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)）
 
 ## 安装（正常 npm 渠道）
 
@@ -61,6 +61,9 @@ npm i dsh-bot-gateway        # 在 <dsh-home> 或 profiles/<name> 下执行
 
 | 插件版本 | 适配 DSH 版本 | 说明 |
 |---|---|---|
+| `0.2.3-beta` | **0.1.7-rc.1**（实测） | 兼容声明更新：host 服务依赖与浏览器半边契约逐项核对 0.1.7 实现一致；`testedDshVersion` → 0.1.7-rc.1；含 0.2.2-beta 全部能力 |
+| `0.2.2-beta` | **0.1.7-rc.1**（实测） | 新增 `/pair` 手机配对命令（全局管理员私聊获取配对二维码；依赖 DSH 未来发布的 mobileCompanion 服务，未发布前友好提示） |
+| `0.2.1-beta` | **0.1.2-rc.1**（实测） | 设置页面 UI 与 DSH 主题对齐（继承 `--dsw-*` 设计令牌，换肤实时跟随） |
 | `0.2.0-beta` | **0.1.2-rc.1**（实测） | npm 标准包重构（`main`=宿主入口、`exports["./client"]`、单裸包名行挂载，无 junction/`?v=`）；含 0.1.0-beta 全部能力：桌面截图监控（现拍 + 锁屏处理）/ 免打扰时段 / 多媒体承载 / AGENTS.md 规则手册 / QFace 表情真值 / 联络官派发 |
 | `0.1.0-beta` | **0.1.2-rc.1**（实测） | 桌面截图监控 / 多媒体承载 / AGENTS.md 规则手册 / QFace 表情真值 / 联络官派发（file:// `/v=` 挂载时代） |
 | `0.0.6-beta` ~ `0.0.7-beta` | **0.1.2-alpha.4**（实测） | 浏览器半边适配 0.1.2 的按包名注册机制（工厂 id `dsh-bot-gateway`）；宿主半边兼容 0.1.1-rc.2 |
