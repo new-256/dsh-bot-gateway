@@ -10,9 +10,12 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.2.3-beta`（已重装 `v0.3.0-beta`，**待重启生效**）｜ npm `latest` = `0.3.0-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.2-beta`（已重装 `v0.3.3-beta`，**待重启生效**）｜ npm `latest` = `0.3.3-beta`、`beta` = `0.3.3-beta`。
 
-**本版（0.3.0-beta）核心能力**：电脑重启后 NapCat(QQ) **自动快速登录**（不再每次手动扫码）；WSL **完全无窗口启动**（桌面不弹终端窗口）。
+**本版（0.3.3-beta）核心修复**：
+- **NapCat 自动启动彻底修复**（三个叠加根因）：① `wslNapcatAlive()` 的 `pgrep -f` 匹配到探针自身 `bash -c` 命令行 → 恒判「已在运行」而从不启动，改用 bracket 写法消除自匹配；② `detached:true` 与 `powershell.exe` 不兼容（powershell 立刻 code 0 退出、什么都不做）→ 预暖 60s 超时；③ 非 detached holder 会随 DSH 后端退出被回收。最终用 `conhost.exe --headless` 承载 `wsl.exe`（detached，由系统持有）——**零可见窗口 + 父进程退出后仍存活**，已端到端实测（预暖 2.5s → 30s 内自动快速登录）。
+- **二维码区状态化渲染**：未安装/未启动/安装中/已登录/待扫码各有明确文案；进程未运行时不再渲染 `<img>`（消除「硕大空白框」）；失败重试 8 次并显示等待提示，彻底失败给说明块；修复兜底 `replaceChild` 的 `NotFoundError`。
+- **控制台界面与交互打磨**：统一设计变量、导航选中态、按钮体系、表单焦点环、表格质感、窄屏响应式、空态/加载态。
 
 ---
 
@@ -45,8 +48,8 @@
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
 | 插件（运行中） | `v0.2.3-beta` | boot.log 2026-10-08 挂载成功 |
-| 插件（已安装待生效） | `v0.3.0-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
-| npm registry | `latest` = `0.3.0-beta`，`beta` = `0.3.0-beta` | 0.2.0 ~ 0.3.0 均已发布 |
+| 插件（已安装待生效） | `v0.3.3-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| npm registry | `latest` = `0.3.3-beta`，`beta` = `0.3.3-beta` | 0.2.0 ~ 0.3.3 均已发布 |
 
 ### 2.2 运行实例实况（探测时间 2026-10-08 23:3x）
 
