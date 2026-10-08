@@ -6,6 +6,24 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.2-beta] - 2026-10-09
+
+> **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 修复：NapCat 开机自启在 QQ 首启崩溃后永久不再拉起
+> 0.3.1 重启后实测：看板显示「启动 NapCat WSL 发行版」，发行版未在运行——挂载时
+> 虽调用了 `start()`，但 QQ/Electron 在冷启动引导阶段偶发崩溃，holder 退出即终止整个
+> 发行版，且 **wsl 模式此前没有任何重启监管**（docker 模式靠 `--restart` 策略兜底）。
+- **新增 WSL holder 崩溃监管**：托管进程意外退出（非用户主动 stop）时，按指数退避
+  （5s→10s→20s→40s→60s，上限 5 次）自动重启 NapCat，等价 docker 的
+  `--restart unless-stopped`；稳定运行 60s 后清零崩溃计数。达上限才置错误态。
+- `start()` 主动发起时重置 `userStopped`，保证「停止后再启动」的崩溃监管重新生效。
+
+### 修复：登录成功后 autoLoginAccount 不落盘
+- `CheckLoginStatus` 在已登录态的响应里通常不含 `uin`，导致 poller 的
+  「登录成功写回 autoLoginAccount」分支不成立。现以本次发起快速登录的账号兜底，
+  正确写回 `autoLoginAccount` 并同步进发行版，后续启动优先复用同一账号。
+
 ## [0.3.1-beta] - 2026-10-09
 
 > **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
