@@ -6,6 +6,36 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.0-beta] - 2026-10-08
+
+> **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 修复：电脑重启后 NapCat(QQ) 无需再手动扫码
+- **修复 wsl 模式登录状态轮询被守卫永久拦截的 bug**：`isRunning` 此前只在 windows 模式
+  置位，wsl/docker 模式下登录轮询永远不执行 → `autoLoginAccount` 从不落盘（webui.json
+  实证缺失该字段）。现在 wsl/docker 启动路径均正确置位，轮询恢复工作。
+- **新增开机自动快速登录**：NapCat webui 可达且未登录时，自动调用
+  `GetQuickLoginList` → `SetQuickLogin`，复用发行版 VHD 内持久化的 QQ 会话票据
+  （优先上次登录账号 `autoLoginAccount`）。票据有效则重启后自动登录、无需扫码；
+  票据过期才回落二维码（面板正常显示）。
+- 登录成功检测继续写回 `autoLoginAccount` 并同步进发行版（下次启动优先用它）。
+
+### 新增：WSL 窗口不再出现在桌面
+- **完全无窗口启动 WSL**：实测直接 `spawn('wsl.exe')` + `windowsHide` 冷启动发行版时，
+  wslhost/conhost 仍会分配控制台（桌面弹窗）。改为
+  `powershell.exe -WindowStyle Hidden -Command "wsl.exe ..."` 包裹（实测零新控制台
+  进程、零可见窗口）启动 NapCat 托管进程。
+- **冷启动预暖**：wsl 模式启动时先用无窗口方式预暖发行版（幂等），后续
+  `syncConfigsToDistro` / 探测 / 托管启动均不再触发可见控制台。
+
+### 兼容更新（适配 DSH 0.2.1-alpha.1）
+- 本机 DSH 已升级至 0.2.1-alpha.1（全部 @deepseek-ai/* 同版）。逐项核对宿主服务
+  （webServer / clientModules / sessionTitle / agents / agentDefaultModel /
+  agentPresets / sessionPersistence / sessions）与浏览器半边契约（client-modules /
+  settings.section 插槽 / --dsw-* 主题令牌 / client-ui-slots），全部一致；
+  `dsh.compat.testedDshVersion` 0.1.7-rc.1 → **0.2.1-alpha.1**。
+- 迁移源码仓库至 `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot Gateway`（git 历史完整保留）。
+
 ## [0.2.3-beta] - 2026-10-06
 
 > **适配 DSH：0.1.7-rc.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）

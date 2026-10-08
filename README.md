@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 把聊天软件变成 DSH 的远程入口
 
-**版本：`0.2.3-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)，交接手册见 [HANDOVER.md](./HANDOVER.md)）
+**版本：`0.3.0-beta`**（更新记录见 [CHANGELOG.md](./CHANGELOG.md)，设计契约见 [SPEC.md](./SPEC.md)，交接手册见 [HANDOVER.md](./HANDOVER.md)）
 
 ## 安装（正常 npm 渠道）
 
@@ -61,6 +61,7 @@ npm i dsh-bot-gateway        # 在 <dsh-home> 或 profiles/<name> 下执行
 
 | 插件版本 | 适配 DSH 版本 | 说明 |
 |---|---|---|
+| `0.3.0-beta` | **0.2.1-alpha.1**（实测） | 电脑重启后 NapCat(QQ) 自动快速登录不再每次手动扫码（修复 wsl 登录轮询被守卫拦截的 bug + 启动自动 SetQuickLogin）；WSL 完全无窗口启动（powershell Hidden 包裹 + 冷启动预暖，桌面不再弹终端窗口）；`testedDshVersion` → 0.2.1-alpha.1 |
 | `0.2.3-beta` | **0.1.7-rc.1**（实测） | 兼容声明更新：host 服务依赖与浏览器半边契约逐项核对 0.1.7 实现一致；`testedDshVersion` → 0.1.7-rc.1；含 0.2.2-beta 全部能力 |
 | `0.2.2-beta` | **0.1.7-rc.1**（实测） | 新增 `/pair` 手机配对命令（全局管理员私聊获取配对二维码；依赖 DSH 未来发布的 mobileCompanion 服务，未发布前友好提示） |
 | `0.2.1-beta` | **0.1.2-rc.1**（实测） | 设置页面 UI 与 DSH 主题对齐（继承 `--dsw-*` 设计令牌，换肤实时跟随） |

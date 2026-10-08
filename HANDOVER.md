@@ -1,6 +1,6 @@
 # DSH Bot Gateway — 交接文档（HANDOVER）
 
-> 交接日期：2026-10-06 ｜ 仓库迁移日：2026-10-06
+> 交接日期：2026-10-08 ｜ 仓库迁移日：2026-10-06（第 1 次）/ 2026-10-08（第 2 次）
 > 本文件是给「下一个维护者 / 接手这台机器的你」的项目交接手册。
 > 主文档：[README.md](./README.md)（使用）｜ [SPEC.md](./SPEC.md)（设计契约）｜ [CHANGELOG.md](./CHANGELOG.md)（版本史）
 
@@ -10,7 +10,9 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.1.7-rc.1` ｜ 插件运行中 `v0.2.2-beta`（已重装 `v0.2.3-beta`，待重启生效）｜ npm `latest` = `0.2.3-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.2.3-beta`（已重装 `v0.3.0-beta`，**待重启生效**）｜ npm `latest` = `0.3.0-beta`。
+
+**本版（0.3.0-beta）核心能力**：电脑重启后 NapCat(QQ) **自动快速登录**（不再每次手动扫码）；WSL **完全无窗口启动**（桌面不弹终端窗口）。
 
 ---
 
@@ -18,18 +20,20 @@
 
 | 项 | 值 |
 |---|---|
-| **新仓库（现役）** | `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot\` |
-| 旧仓库（已迁走） | `C:\Users\lcl\Desktop\DSH\bot-gateway\`（已删除，勿再引用） |
+| **新仓库（现役）** | `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot Gateway\` |
+| 上一个仓库（已迁走） | `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot\`（已删除，勿再引用） |
+| 最初仓库（已删） | `C:\Users\lcl\Desktop\DSH\bot-gateway\` |
 | Git 远端 | `https://github.com/new-256/dsh-bot-gateway.git`（`main` 分支） |
 | Git 历史 | **完整保留**（整个 `.git` 目录随迁移搬移，log/tag 无损） |
 
-**迁移动作（2026-10-06）**：
-- 整目录（含 `.git`）`Move-Item` 到新路径；旧路径已空。
-- 迁移后已更新引用：`dsh-home/cordis.patch.yml` 源码仓库注释、`README.md` 源码仓库行。
+**迁移动作**：
+- 2026-10-06：`C:\Users\lcl\Desktop\DSH\bot-gateway` → `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot`
+- 2026-10-08：`C:\Users\lcl\Desktop\DSH插件开发\DSH Bot` → `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot Gateway`（本次）
+- 每次迁移都更新了引用：`dsh-home/cordis.patch.yml` 源码仓库注释、README/HANDOVER 路径行。
 - 代码内无旧路径硬编码（桌面截图 electron 探测依赖的是 DSH 工作区 `~/Desktop/DSH`，与插件源码位置无关）。
-- ⚠️ 新路径含**空格**（`DSH插件开发\DSH Bot`）——已验证 npm pack / node 测试 / git 全部正常。
+- ⚠️ 新路径含**空格**——已验证 npm pack / node 测试 / git 全部正常。
 
-> 教训（迁移踩坑）：Windows 下**不能移动「当前进程工作目录」所在的文件夹**（`Move-Item` 报"项正在使用中"）。先 `Set-Location` 到别处再移。
+> 教训（迁移踩坑）：Windows 下**不能移动「当前进程工作目录」所在的文件夹**（`Move-Item` 报"项正在使用中"）。先 `Set-Location` 到别处再移；若目标已存在空目录先删掉再移。
 
 ---
 
@@ -39,22 +43,22 @@
 
 | 层 | 版本 | 说明 |
 |---|---|---|
-| DSH 桌面版 | `0.1.7-rc.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
-| 插件（运行中） | `v0.2.2-beta` | boot.log 2026-10-06 挂载成功 |
-| 插件（已安装待生效） | `v0.2.3-beta` | 已重装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
-| npm registry | `latest` = `0.2.3-beta`，`beta` = `0.2.3-beta` | 0.2.0/0.2.1/0.2.2/0.2.3 均已发布 |
+| DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
+| 插件（运行中） | `v0.2.3-beta` | boot.log 2026-10-08 挂载成功 |
+| 插件（已安装待生效） | `v0.3.0-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| npm registry | `latest` = `0.3.0-beta`，`beta` = `0.3.0-beta` | 0.2.0 ~ 0.3.0 均已发布 |
 
-### 2.2 运行实例实况（探测时间 2026-10-06 23:1x）
+### 2.2 运行实例实况（探测时间 2026-10-08 23:3x）
 
-后端进程：`node.exe` PID `20376`（`...\backend\dsh\...`），监听端口 **47896** / **52070**。
+后端进程：`node.exe` PID `10120`（`...\backend\dsh\...`），监听端口 **47896** / **52070**。
 状态 API（两个端口同源）：`GET /bot-gateway/api/status`
 
 | 适配器 | 状态 | 详情 |
 |---|---|---|
-| onebot11（NapCat） | 🔴 **reconnecting** | `连接断开 (code: 1006)` —— NapCat WSL 侧当前未在线（distro `napcat-dsh`，WS 端口 3001），需在 DSH 设置面板「NapCat 管理」里启动/重连 |
+| onebot11（NapCat） | 🔴 **reconnecting** | `连接断开 (code: 1006)，准备重连...` —— NapCat WSL 侧未在线（distro `napcat-dsh`，WS 端口 3001）。看板「NapCat 管理」一键启动后应恢复；0.3.0 起启动后自动快速登录 |
 | qqofficial（QQ 官方机器人） | 🟢 **connected** | 已连接 QQ 官方 Gateway，可用 |
 | telegram | ⚪ disabled | 未启用 |
-| feishu | 🟠 **error** | `Unexpected token '!'... is not valid JSON` —— 飞书适配器收到的响应体不是合法 JSON（疑似回调/凭证异常），需排查 `dsh-home\bot-gateway\debug.log` 与飞书回调配置 |
+| feishu | 🟢 **connected** | 已建立飞书长连接（此前偶发 JSON 解析错误已恢复；若再现见 §7.6） |
 | dingtalk | ⚪ disabled | 未启用 |
 
 ### 2.3 关键路径
@@ -63,12 +67,13 @@
 C:\Users\lcl\AppData\Roaming\DSH Desktop\          DSH 桌面版安装根
   ├─ dsh-home\                                       DSH_HOME
   │   ├─ cordis.patch.yml                            组合补丁（插件行在此）
-  │   ├─ node_modules\dsh-bot-gateway\               插件安装位（真实目录，0.2.3-beta）
+  │   ├─ node_modules\dsh-bot-gateway\               插件安装位（真实目录，0.3.0-beta）
   │   ├─ profiles\web\                               网页 profile
   │   └─ bot-gateway\                                运行时数据
   │       ├─ settings.json                           账号/平台/模型设置（面板改，热生效）
   │       ├─ state.json                              任务注册表
   │       ├─ tasks\                                  任务工作区
+  │       ├─ napcat-wsl\                             WSL 模式数据（config/distro VHD）
   │       ├─ boot.log                                挂载/卸载日志（UTC）
   │       └─ debug.log                               调试日志
   └─ backend\                                        后端 node 安装
@@ -89,27 +94,28 @@ C:\Users\lcl\AppData\Roaming\DSH Desktop\          DSH 桌面版安装根
 
 关键文件：
 - `lib/core.js` — `Gateway` 类：命令分发（`/new /续聊 /status /stop /switch /cwd /桌面 /pair /help`）、会话驱动、DND 免打扰。
+- `lib/napcat-process.js` — **NapCat 进程管理器**：install/start/stop、WSL 无窗口启动（`spawnWslHidden`）、冷启动预暖、登录状态轮询 + **自动快速登录**、config 生成/同步。
+- `lib/napcat.js` — NapCat webui API 客户端（`GetQuickLoginList` / `SetQuickLogin` / `GetQQLoginQrcode` / `CheckLoginStatus`）。
 - `lib/adapters/` — onebot11 / qqofficial / telegram / feishu / dingtalk。
 - `lib/desktop-capture.cjs` — 桌面截图 Electron 子进程（现拍 + 锁屏窗口抓帧）。
 - `lib/screen-watch.js` — 截图轮询 + `requestShot` + DND 判定。
 - `lib/faces.js` — QQ 表情 NT QFace 真值表（329 项）。
-- `docs/colloquial-style-research.md` — 口语风格研究（机器人说话风格依据）。
 
 ---
 
-## 4. DSH 契约点（0.1.7-rc.1 逐项核对结论）
+## 4. DSH 契约点（0.2.1-alpha.1 逐项核对结论）
 
-| 契约 | 用法 | 0.1.7 状态 |
+| 契约 | 用法 | 0.2.1 状态 |
 |---|---|---|
 | 宿主入口 | `main` = `index.mjs`，组合行 `name: dsh-bot-gateway` | ✅ 一致 |
 | 浏览器半边 | `package.json` `dsh.client.platform: "web"` + `exports["./client"]` | ✅ 一致（client-modules 按名扫描） |
-| 设置分区 | `ctx.slots.inject("settings.section", ...)` + `slots.register` | ✅ 一致（与 dsh-model-status 同构） |
-| Web 服务 | `ctx.inject(["webServer"])` → `/bot-gateway/` | ✅ 一致 |
+| 设置分区 | `ctx.slots.inject("settings.section", ...)` + `slots.register` | ✅ 一致（dsh-client-ui-slots 在位，与 dsh-model-status 同构） |
+| Web 服务 | `ctx.inject(["webServer"])` → `/bot-gateway/` | ✅ 一致（dsh-host-webserver 在位） |
 | 宿主服务 | `sessionTitle / agents / agentDefaultModel / agentPresets / sessionPersistence / sessions / clientModules` | ✅ 全部存在 |
 | 主题 | `--dsw-*` 设计令牌（父文档继承，换肤实时跟随） | ✅ 一致 |
-| **mobileCompanion** | `/pair` 命令依赖 `ctx.get("mobileCompanion")` | ❌ **0.1.7 未发布该服务** → `/pair` 当前提示"未安装"，代码就绪待 DSH 发布 |
+| **mobileCompanion** | `/pair` 命令依赖 `ctx.get("mobileCompanion")` | ❌ **0.2.1 仍未发布该服务** → `/pair` 提示"未安装"，代码就绪待 DSH 发布 |
 
-**结论**：插件与 DSH 0.1.7-rc.1 **完全兼容**（运行实证）。`dsh.compat.testedDshVersion` 已声明 `0.1.7-rc.1`。
+**结论**：插件与 DSH 0.2.1-alpha.1 **完全兼容**（运行实证）。`dsh.compat.testedDshVersion` 已声明 `0.2.1-alpha.1`。DSH 后续升级到 0.2.0-rc.2 / 正式版前需复测（见 §8）。
 
 ---
 
@@ -118,13 +124,13 @@ C:\Users\lcl\AppData\Roaming\DSH Desktop\          DSH 桌面版安装根
 ### 5.1 新机器安装（正常 npm 渠道）
 ```bash
 # 方式 A：装进 profile（推荐）
-dsh plugin --profile web add dsh-bot-gateway      # 解析 npm latest = 0.2.3-beta
+dsh plugin --profile web add dsh-bot-gateway      # 解析 npm latest = 0.3.0-beta
 # 方式 B：本地 tgz（发布前验证）
-dsh plugin --profile web add dsh-bot-gateway-0.2.3-beta.tgz
+dsh plugin --profile web add dsh-bot-gateway-0.3.0-beta.tgz
 # 方式 C：手工（任意 DSH 版本）
 #   把包解到 profile/node_modules/dsh-bot-gateway/（目录名必须=包名！）后重启
 ```
-重启 DSH 后验证：`GET /bot-gateway/api/status` → `pluginVersion: 0.2.3-beta`。
+重启 DSH 后验证：`GET /bot-gateway/api/status` → `pluginVersion: 0.3.0-beta`。
 
 ### 5.2 组合行（本机 dsh-home/cordis.patch.yml）
 ```yaml
@@ -140,15 +146,15 @@ dsh plugin --profile web add dsh-bot-gateway-0.2.3-beta.tgz
 
 ### 5.3 发布新版本（改完代码后）
 ```bash
-# 1. 同步版本：package.json version 与 index.mjs PLUGIN_VERSION（如 0.2.4-beta）
+# 1. 同步版本：package.json version 与 index.mjs PLUGIN_VERSION（如 0.3.1-beta）
 # 2. 测试：npm test（14 套件） ｜ 打包：npm pack
 # 3. git 提交 + tag + push
-git commit -am "feat: ..." && git tag v0.2.4-beta && git push origin main v0.2.4-beta
+git commit -am "feat: ..." && git tag v0.3.1-beta && git push origin main v0.3.1-beta
 # 4. npm 发布（需免 2FA 的发布 token，写入临时 npmrc，用完即删）
 npm publish --tag beta --registry=https://registry.npmjs.org/ --userconfig=<临时npmrc>
-npm dist-tag add dsh-bot-gateway@0.2.4-beta latest --registry=... --userconfig=<临时npmrc>
+npm dist-tag add dsh-bot-gateway@0.3.1-beta latest --registry=... --userconfig=<临时npmrc>
 # 5. GitHub Release（gh 已认证）
-gh release create v0.2.4-beta --repo new-256/dsh-bot-gateway --title "..." --notes-file <notes>
+gh release create v0.3.1-beta --repo new-256/dsh-bot-gateway --title "..." --notes-file <notes>
 # 6. 本机重装（真实目录，junction 镜像自动跟随）
 #    npm pack → 解包覆盖 dsh-home/node_modules/dsh-bot-gateway/ → 重启 DSH
 ```
@@ -175,39 +181,46 @@ node test/screen-watch-test.mjs            # 截图/免打扰（注意：request
 node test/pair-command-test.mjs            # /pair
 ```
 `npm test` 一键跑全部。jsQR 1.4.0（二维码解码测试依赖）按需下载到 `test/jsQR.cjs`（已 gitignore）。
+NapCat 进程管理（`lib/napcat-process.js`）目前无独立测试套件——改动它后建议手工验证：
+1. wsl 模式一键启动后桌面**无** WSL 终端窗口；
+2. 看板「NapCat 管理」显示已登录（或自动快速登录后转为已登录）。
 
 ---
 
 ## 7. 已知问题 / 坑（务必读）
 
-1. **`/pair` 依赖的 `mobileCompanion` 服务 DSH 尚未发布**（0.1.7-rc.1 无此服务）。命令会友好提示"未安装 dsh-mobile-companion 插件"；代码、测试、安全闸门均已就绪，**待 DSH 发布该服务后自动生效**（源在 `...\Desktop\DSH\plugins\mobile-companion\`，见 patch L360）。
+1. **`/pair` 依赖的 `mobileCompanion` 服务 DSH 尚未发布**（0.2.1-alpha.1 仍无此服务）。命令会友好提示"未安装 dsh-mobile-companion 插件"；代码、测试、安全闸门均已就绪，**待 DSH 发布该服务后自动生效**（源在 `...\Desktop\DSH\plugins\mobile-companion\`，见 patch L360）。
 2. **npm 目录名 ≠ 包名事故（2026-09-08，已修复）**：Node 按**目录名**解析裸包名。安装位必须叫 `dsh-bot-gateway`（不是 `bot-gateway`）。现在用真实目录（非 junction/symlink），桌面版 foreign-link 清扫无从删起；已连续多轮冷启动验证稳定。
 3. **profiles 层 junction 会被桌面版清扫**：profiles/web/node_modules 里的链接在隔离重建时会被删。别依赖它；机器级真实目录才是挂载保证。
 4. **HMR watcher 已死**：改源码不再热加载。改代码 → 重打包 → 重装 → **重启 DSH** 才生效。
-5. **桌面截图 electron 探测**：优先 `BOT_GATEWAY_ELECTRON` 环境变量，其次 `DSH_WORKSPACE`（默认 `~/Desktop/DSH`）。迁移后未受影响（探测的是 DSH 工作区，不是插件源码）。
-6. **feishu 适配器当前报 JSON 解析错误**（见 §2.2）——接手后先排查。
-7. **onebot11 处于 reconnecting**：NapCat WSL（distro `napcat-dsh`，WS 3001）未在线，面板「NapCat 管理」一键启动。
+5. **桌面截图 electron 探测**：优先 `BOT_GATEWAY_ELECTRON` 环境变量，其次 `DSH_WORKSPACE`（默认 `~/Desktop/DSH`）。与插件源码位置无关。
+6. **feishu 偶发 JSON 解析错误**（曾见 `Unexpected token '!'... is not valid JSON`）——为飞书适配器收到的响应体非合法 JSON（疑似回调/凭证异常）。本次探测已恢复长连接；再现时排查 `dsh-home\bot-gateway\debug.log` 与飞书回调配置。
+7. **onebot11 reconnecting**：NapCat WSL 未在线时 WS 反复 1006 重连。看板「NapCat 管理」一键启动即可；0.3.0 起启动后自动快速登录（QQ 会话票据在发行版 VHD 内持久化，电脑重启不清空）。
 8. **npm 2FA**：发布账号（luchenglong）开过 2FA，用免 2FA 粒度 token 或 OTP。token 曾在聊天明文出现，**建议已轮换**。
 9. **机器级补丁行的 config 只放安装路径**：账号/平台/模型都在看板设置页维护（settings.json），别在 patch 里堆业务配置。
+10. **WSL 无窗口依赖 powershell.exe 包裹**：`spawnWslHidden` 用 `powershell.exe -WindowStyle Hidden` 启动 wsl.exe（实测零控制台窗口）。若目标机无 powershell.exe 将失败——Windows 全系自带，无虞。
 
 ---
 
 ## 8. 后续路线（backlog）
 
-- [ ] DSH 升级到 0.2.0-rc.2（npm latest）前：复测本插件契约（client-modules / slots / webServer），确认无破坏后更新 `testedDshVersion`。
+- [ ] DSH 升级到 0.2.0-rc.2 / 正式版（npm latest）前：复测本插件契约（client-modules / slots / webServer），确认无破坏后更新 `testedDshVersion`。
 - [ ] `mobileCompanion` 发布后：验证 `/pair` 端到端（二维码出站各渠道）。
+- [ ] 重启 DSH 加载 0.3.0-beta 后：实测「自动快速登录」（重启后 NapCat 不弹扫码）与「WSL 无窗口」两项。
 - [ ] Telegram / 飞书 / 钉钉 入站媒体提取（框架已通用，未接完）。
 - [ ] QQ 收藏表情（`fetch_custom_face`）接入。
-- [ ] feishu 适配器 JSON 解析加固（§2.2 报错）。
+- [ ] feishu 适配器 JSON 解析加固（§7.6）。
 
 ---
 
 ## 9. 交接检查单（接手者逐项打勾）
 
-- [ ] 仓库在 `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot\`，`git log` 正常（HEAD `0eafee6` = v0.2.3-beta）。
-- [ ] 远端 GitHub `main` + tags（v0.2.0 ~ v0.2.3）齐全。
-- [ ] npm `dsh-bot-gateway` latest = 0.2.3-beta 可 `npm view` 到。
-- [ ] 本机 `dsh-home\node_modules\dsh-bot-gateway\package.json` = 0.2.3-beta，compat tested 0.1.7-rc.1。
-- [ ] 重启 DSH 后 `/bot-gateway/api/status` 显示 `pluginVersion: 0.2.3-beta`。
-- [ ] NapCat 一键启动后 onebot11 恢复 connected；QQ 官方已 connected。
+- [ ] 仓库在 `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot Gateway\`，`git log` 正常（HEAD 应为 v0.3.0-beta 提交）。
+- [ ] 远端 GitHub `main` + tags（v0.2.0 ~ v0.3.0）齐全。
+- [ ] npm `dsh-bot-gateway` latest = 0.3.0-beta 可 `npm view` 到。
+- [ ] 本机 `dsh-home\node_modules\dsh-bot-gateway\package.json` = 0.3.0-beta，compat tested 0.2.1-alpha.1。
+- [ ] 重启 DSH 后 `/bot-gateway/api/status` 显示 `pluginVersion: 0.3.0-beta`。
+- [ ] 重启后 NapCat 自动快速登录成功（看板「NapCat 管理」显示已登录，无需扫码）。
+- [ ] 启动 NapCat 时桌面无 WSL/终端窗口。
+- [ ] 看板「NapCat 管理」一键启动后 onebot11 恢复 connected；QQ 官方已 connected。
 - [ ] `npm test` 14 套件全绿。
