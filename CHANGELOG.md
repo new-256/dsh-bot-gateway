@@ -6,6 +6,46 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.3-beta] - 2026-10-09
+
+> **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 修复：NapCat 完全不自动启动（三个叠加根因，全部实测定位）
+> 0.3.2 重启后仍显示「启动 NapCat WSL 发行版」。逐层实测后定位到三个独立 bug，
+> 任一存在都会导致「发行版永不启动」，本版全部修复并端到端验证。
+- **根因 1：`wslNapcatAlive()` 的 pgrep 自匹配**。原写法
+  `pgrep -f 'entrypoint.sh|/opt/QQ/qq'` 会匹配到承载它的
+  `bash -c pgrep -f 'entrypoint.sh…'` **自身命令行**，恒返回「存活」。于是
+  `start()` 每次都误判「NapCat 已在运行中」直接 return，从未真正启动，发行版随即被
+  WSL 回收。改为 bracket 写法 `[e]ntrypoint\.sh|[/]opt/QQ/qq|[n]apcat\.mjs` 消除自匹配。
+- **根因 2：隐藏启动与 `detached` 不兼容**。Node 的 `detached: true`（DETACHED_PROCESS）
+  与 `powershell.exe` 组合时，powershell 会立刻以 code 0 退出且什么都不执行 ——
+  表现为「预暖 WSL 发行版 60s 超时」。实测改为非 detached 后 5s 内就绪。
+- **根因 3：非 detached 的 holder 会随 DSH 后端退出被回收**。改用 Windows 自带的
+  `conhost.exe --headless` 承载 wsl.exe：既不创建任何可见窗口（`detached` 直接
+  spawn wsl.exe 会弹 WindowsTerminal，实测确认），又因 detached 由系统持有，
+  父进程退出后 NapCat 持续在线。
+
+  > 实测结论（2026-10-09，Windows 11 + WSL2）：冷启动 → 预暖 2.5s 就绪 → 启动 holder
+  > → 30s 内自动快速登录成功 → 宿主进程退出后发行版仍存活 + 零可见窗口。
+
+### 优化：登录二维码区的状态化呈现
+- 二维码区改为**状态驱动渲染**：NapCat 未安装/未启动/安装中/已登录/待扫码各自有
+  明确文案与操作，**不再在进程未运行时渲染 `<img>`**（此前表现为一个硕大的空白框）。
+- 图片加载失败自动重试 8 次（每 4s），期间显示「二维码准备中…」；彻底失败则替换为
+  带说明的提示块，不再留空白或裂图。
+- 修复兜底分支的 DOM 替换异常：原先按 `img.parentNode.parentNode` 取宿主，当
+  `.qr-frame` 直接挂在 `.qr-box` 下时该节点即 `.qr-box` 自身，`replaceChild` 会因
+  「目标不是自己的子节点」抛 `NotFoundError`，导致重试耗尽后二维码区卡在裂图状态。
+  改用 `img.closest('.qr-box')` 定位待替换块，并保留 `img.parentNode` 回退。
+
+### 优化：控制台界面与交互整体打磨
+- 统一设计变量（间距/圆角/阴影/过渡），重做导航选中态、按钮体系（主/次/幽灵/危险）、
+  表单焦点态、表格表头与行 hover、状态徽章与进度条质感。
+- 补齐 `:focus-visible` 焦点环、`:disabled` 态与窄屏响应式（导航横滚、网格单列、
+  表格横向滚动不溢出）。
+- 空态/加载态改为居中留白的专业占位。
+
 ## [0.3.2-beta] - 2026-10-09
 
 > **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
