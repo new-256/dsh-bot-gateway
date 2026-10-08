@@ -6,6 +6,30 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.1-beta] - 2026-10-09
+
+> **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
+
+### 修复：0.3.0 自动快速登录在新版 NapCat 上实际不生效
+> 0.3.0 发布后实测发现：电脑重启后仍需手动扫码。逐层排查出三个叠加 bug，本版全部修复。
+- **修复 WebUI 鉴权协议代际不匹配**：登录状态轮询此前直接以
+  `Authorization: Bearer <原始token>` 调用 NapCat WebUI，而 NapCat ≥ 4.7.x 要求先
+  `/api/auth/login`（`sha256(token+".napcat")` 或旧版明文 token）换取 1 小时有效的
+  Credential，再以 Credential 鉴权——裸 token 一律 401/Unauthorized，导致
+  登录状态探测、快速登录列表拉取从未成功。现统一复用 `NapCatClient`
+  （自动 hashed/legacy 双协议登录、过期刷新、401 重登）。
+- **修复快速登录列表解析**：新版 NapCat 的 `GetQuickLoginList` 返回 **UIN 字符串
+  数组**（如 `["1284433843","811171695"]`），旧代码按对象取 `item.uin` 得到全空
+  列表。`NapCatClient.GetQuickLoginList` 现同时兼容字符串数组与对象数组。
+- **修复登录状态探测端点 404**：该版本 NapCat 无 `/api/Bot/GetLoginStatus`
+  （实测 404），改用 `/api/QQLogin/CheckLoginStatus`。
+
+### 修复：登录二维码在 NapCat 未就绪时显示为裂图
+- 看板 `<img>` 此前无 `onerror` 兜底：NapCat 未启动 / WebUI 尚在引导（启动后需
+  数十秒）时接口返回 404 文本，浏览器直接画出裂图（占位图标 + 「登录二维码」
+  叠字）。现新增自动重试（每 5 秒、共 6 次），NapCat 就绪后自动出图；
+  持续失败则替换为友好提示，不再显示裂图。
+
 ## [0.3.0-beta] - 2026-10-08
 
 > **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
