@@ -10,9 +10,26 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.2-beta`（已重装 `v0.3.4-beta`，**待重启生效**）｜ npm `latest` = `0.3.4-beta`、`beta` = `0.3.4-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.5-beta`，**待重启生效**）｜ npm `latest` = `0.3.5-beta`、`beta` = `0.3.5-beta`。
 
-**本版（0.3.4-beta）核心修复**：
+**本版（0.3.5-beta）核心修复**（用户截图驱动的内嵌观感修复）：
+- **亮色主题下内嵌看板错配深色**（关键）：DSH 把 `--dsw-alias-*` 令牌定义在父文档
+  **`<body>`**（亮）与 `body[data-ds-dark-theme]`（暗）上，而主题桥接脚本从
+  `getComputedStyle(document.documentElement)`（`<html>`）读取——`<html>` 是 `<body>` 的
+  **父元素、不继承子元素自定义属性**，于是每个令牌取空、iframe 静默回退 CSS 内置深色，
+  表现为「白色弹窗里嵌深色看板、标题白底白字看不清」。改从 `parent.document.body`
+  读取 + 父 body 未就绪重试；已实测换肤（body 属性变化经 MutationObserver）实时跟随。
+- **iframe 占满空间**：`client.js` 分区由固定 `62vh` 改 `height:100%`（宿主 `.options`
+  是 `flex:1`+`min-height:0`、父 `.panel` 定高 → 百分比可解析），精确铺满内容区不再留死白；
+  「↗ 新窗口」由底部占位行改右上角悬浮按钮（`right:14px` 避开 11px 滚动条带）。
+- **顶部导航换行**：8 个平台标签（含飞书/钉钉/通用设置）在窄容器下原被横向裁切且滚动条
+  被显式隐藏 → 不可见不可点；`.navbar` 改 `flex-wrap:wrap`，并删除窄屏 `nowrap+隐藏滚动条`
+  旧覆盖。宽屏（独立打开）仍单行。已用宿主真实 CSS 复刻仿真验证 `height:100%` 解析正确。
+- **滚动条可见性**：滑块原用 `--dsw-alias-scrollbar-bg-l2`，亮色主题下近白色、浅底上几乎
+  看不见；改 `color-mix(label-secondary 55%)` + `background-clip:padding-box`，并补 Firefox
+  `scrollbar-color`，亮/暗双主题清晰可拖。
+
+**上一版（0.3.4-beta）核心修复**：
 - **含空格安装路径下的 `%20` 伪目录**（此前一直被掩盖的真实缺陷）：`getDshHomeDir()` 用
   `new URL(...).pathname` 取自身目录，而该方法**不做百分号解码**——DSH 装在
   `...\AppData\Roaming\DSH Desktop\...` 这类含空格路径下时会得到字面量 `%20`，
@@ -56,14 +73,14 @@
 | 层 | 版本 | 说明 |
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
-| 插件（运行中） | `v0.2.3-beta` | boot.log 2026-10-08 挂载成功 |
-| 插件（已安装待生效） | `v0.3.4-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
-| npm registry | `latest` = `0.3.4-beta`，`beta` = `0.3.4-beta` | 0.2.0 ~ 0.3.4 均已发布 |
+| 插件（运行中） | `v0.3.4-beta` | 状态 API 实测 `pluginVersion=0.3.4-beta`（用户已重启过一次） |
+| 插件（已安装待生效） | `v0.3.5-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| npm registry | `latest` = `0.3.5-beta`，`beta` = `0.3.5-beta` | 0.2.0 ~ 0.3.5 均已发布 |
 
-### 2.2 运行实例实况（探测时间 2026-10-08 23:3x）
+### 2.2 运行实例实况（探测时间 2026-10-09 13:4x）
 
-后端进程：`node.exe` PID `10120`（`...\backend\dsh\...`），监听端口 **47896** / **52070**。
-状态 API（两个端口同源）：`GET /bot-gateway/api/status`
+后端进程：`node.exe` PID `33696`（`...\backend\dsh\...`），监听端口 **47896**（52070 已随
+旧实例失效，勿再引用）。状态 API：`GET /bot-gateway/api/status`
 
 | 适配器 | 状态 | 详情 |
 |---|---|---|
