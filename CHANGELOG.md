@@ -6,6 +6,29 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.4-beta] - 2026-10-09
+
+> **适配 DSH：0.2.1-alpha.1**
+
+### 修复：安装路径含空格时推导出 `%20` 伪目录（会导致配置丢失）
+> 在真实环境做冷启动回归时发现：DSH 装在 `...\AppData\Roaming\DSH Desktop\...`
+> （路径含空格）下时，插件把配置写进了一个**凭空新建的伪目录**
+> `...\AppData\Roaming\DSH%20Desktop\...`。
+- **根因**：`getDshHomeDir()` 用 `new URL('.', import.meta.url).pathname` 取得自身目录，
+  而 `pathname` **不做百分号解码** —— 空格保留为字面量 `%20`，于是推导出并不存在的
+  `DSH%20Desktop\dsh-home`，且因判据不成立而落到 `runtime-data` 兜底分支。
+- **影响**：该分支下每个目录都会被新建，`settings.json` 与 NapCat 的 `webui.json` 被写到
+  错误位置；随机生成的 WebUI token 会随之覆盖发行版内的正确 token，导致 NapCat WebUI
+  鉴权失败（`token is invalid` / `token is empty`）、无法驱动快速登录、二维码取不到。
+- **修复**：改用 `fileURLToPath` 正确解码路径；并把 `DSH_HOME` 环境变量提为**首选**判据
+  （DSH 运行时给出的权威值，比位置推断可靠），位置推断仅作回退。
+- **防回归**：新增 `test/path-resolution-test.mjs`，在临时目录构造**含空格的真实安装布局**
+  并断言不再出现 `%20`、解析结果落在正确 DSH Home 下；已并入 `npm test`。
+
+### 修复：`ss`/`netstat` 缺失时的存活误判（健壮性）
+- 部分精简发行版内没有 `ss`/`netstat`，仅凭端口判断会误报「未启动」。存活检测以
+  `pgrep` 进程判据为准，端口仅作辅助。
+
 ## [0.3.3-beta] - 2026-10-09
 
 > **适配 DSH：0.2.1-alpha.1**（实测版本；宿主半边自 0.1.2-alpha.4 起兼容，见 `package.json` 的 `dsh.compat`）
