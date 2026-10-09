@@ -10,7 +10,7 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.7-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`、`beta` = `0.3.7-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.6-beta`（已重装 `v0.3.7-beta`，**待再次重启生效**）｜ npm `latest` = `0.3.7-beta`、`beta` = `0.3.7-beta`。
 
 **本版（0.3.7-beta）新增**：QQ 登录页支持切换账号——登录框下方常驻「切换账号」胶囊列表
 （`GetQuickLoginListNew` 带头像+昵称，当前号标绿「当前」禁用、持久化首选号标蓝「默认」），
@@ -84,14 +84,17 @@
 | 层 | 版本 | 说明 |
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
-| 插件（运行中） | `v0.3.4-beta` | 状态 API 实测 `pluginVersion=0.3.4-beta`（用户已重启过一次） |
-| 插件（已安装待生效） | `v0.3.7-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| 插件（运行中） | `v0.3.6-beta` | 状态 API 实测 `pluginVersion=0.3.6-beta`（用户已重启过一次，主题选择器已生效） |
+| 插件（已安装待生效） | `v0.3.7-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需再重启一次 DSH 生效**（QQ 切换账号） |
 | npm registry | `latest` = `0.3.7-beta`，`beta` = `0.3.7-beta` | 0.2.0 ~ 0.3.7 均已发布 |
 
-### 2.2 运行实例实况（探测时间 2026-10-09 13:4x）
+### 2.2 运行实例实况（探测时间 2026-10-10 01:4x）
 
-后端进程：`node.exe` PID `33696`（`...\backend\dsh\...`），监听端口 **47896**（52070 已随
-旧实例失效，勿再引用）。状态 API：`GET /bot-gateway/api/status`
+后端进程：`node.exe` PID `20292`（`...\backend\dsh\...`），bot-gateway 状态 API 挂在
+**Web GUI 端口 50846**（`GET http://127.0.0.1:50846/bot-gateway/api/status`）。注意 DSH
+**每次启动端口都会变**（旧 47896/52070 均已失效，勿再引用）；53355/9230 是其它 HTTP 服务
+（返回 404），不要误当 bot-gateway。定位方法：`Get-NetTCPConnection -State Listen` 过滤
+node.exe 的 PID，再逐个探 `/bot-gateway/api/status`。
 
 | 适配器 | 状态 | 详情 |
 |---|---|---|
