@@ -10,7 +10,13 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.6-beta`，**待重启生效**）｜ npm `latest` = `0.3.6-beta`、`beta` = `0.3.6-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.7-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`、`beta` = `0.3.7-beta`。
+
+**本版（0.3.7-beta）新增**：QQ 登录页支持切换账号——登录框下方常驻「切换账号」胶囊列表
+（`GetQuickLoginListNew` 带头像+昵称，当前号标绿「当前」禁用、持久化首选号标蓝「默认」），
+点击顶号切换（官方 webui 同款 `SetQuickLogin` 机制，无需扫码无登出），成功后
+`SetQuickLoginQQ` 持久化 → 重启登录新号；安全上限速登录白名单。配套修复：登录后也返回
+账号列表（此前仅未登录返回）、轮询回写改用 `GetQQLoginInfo` 解析真实当前账号。
 
 **本版（0.3.6-beta）新增**：主题模式选择器（页头右上「🌐跟随/☀️浅色/🌙深色」分段控件，
 默认跟随 DSH 全局主题且实时换肤；强制模式用 DSH 官方双主题实值调色板自绘、localStorage
@@ -79,8 +85,8 @@
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
 | 插件（运行中） | `v0.3.4-beta` | 状态 API 实测 `pluginVersion=0.3.4-beta`（用户已重启过一次） |
-| 插件（已安装待生效） | `v0.3.6-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
-| npm registry | `latest` = `0.3.6-beta`，`beta` = `0.3.6-beta` | 0.2.0 ~ 0.3.6 均已发布 |
+| 插件（已安装待生效） | `v0.3.7-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| npm registry | `latest` = `0.3.7-beta`，`beta` = `0.3.7-beta` | 0.2.0 ~ 0.3.7 均已发布 |
 
 ### 2.2 运行实例实况（探测时间 2026-10-09 13:4x）
 
