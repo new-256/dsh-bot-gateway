@@ -33,50 +33,58 @@ window.__ModuleLoader__.load({
 
 		/**
 		 * 设置分区内容：同源内嵌看板。
-		 * 高度按视口取比（设置面板是居中模态，内容列约 700px 高），
-		 * iframe 自带滚动，看板内全部交互（安装/扫码/保存）可用。
+		 * 用绝对定位铺满设置面板的内容区（宿主给 .settings.section 的是一个有高度的
+		 * 容器），不再用固定 vh 高度而留白；「↗ 新窗口打开」做成右上角悬浮按钮，
+		 * 不占用纵向空间。iframe 自带滚动，看板内全部交互（安装/扫码/保存）可用。
 		 */
 		function BotGatewaySection() {
 			return el("div", {
 				style: {
-					display: "flex",
-					flexDirection: "column",
+					position: "relative",
 					width: "100%",
-					height: "62vh",
-					minHeight: "420px",
-					gap: "8px",
+					// 宿主 .options 是 flex:1 且父面板定高 → 百分比高度可解析，精确填满内容区
+					height: "100%",
+					minHeight: "300px",
 				},
 			},
 				el("iframe", {
 					src: "/bot-gateway/",
 					title: "DSH Bot Gateway",
 					style: {
-						flex: "1",
+						position: "absolute",
+						inset: 0,
 						width: "100%",
+						height: "100%",
 						border: "1px solid var(--dsw-alias-border-l2)",
 						borderRadius: "10px",
 						background: "transparent",
 					},
 				}),
-				el("div", {
+				el("a", {
+					href: "/bot-gateway/",
+					target: "_blank",
+					rel: "noopener",
+					title: "在新窗口打开看板",
 					style: {
-						display: "flex",
+						position: "absolute",
+						top: "10px",
+						right: "14px",
+						zIndex: 2,
+						display: "inline-flex",
 						alignItems: "center",
-						justifyContent: "flex-end",
-						fontSize: "12px",
-						flex: "none",
+						justifyContent: "center",
+						width: "26px",
+						height: "26px",
+						fontSize: "14px",
+						lineHeight: 1,
+						borderRadius: "8px",
+						textDecoration: "none",
+						color: "var(--dsw-alias-label-secondary, #94a3b8)",
+						background: "color-mix(in srgb, var(--dsw-alias-bg-layer-2, #1e293b) 82%, transparent)",
+						border: "1px solid var(--dsw-alias-border-l2, #334155)",
+						backdropFilter: "blur(4px)",
 					},
-				},
-					el("a", {
-						href: "/bot-gateway/",
-						target: "_blank",
-						rel: "noopener",
-						style: {
-							color: "var(--dsw-alias-state-business-primary)",
-							textDecoration: "none",
-						},
-					}, "↗"),
-				),
+				}, "↗"),
 			);
 		}
 
