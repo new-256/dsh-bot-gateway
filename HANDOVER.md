@@ -10,7 +10,12 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.5-beta`，**待重启生效**）｜ npm `latest` = `0.3.5-beta`、`beta` = `0.3.5-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.4-beta`（已重装 `v0.3.6-beta`，**待重启生效**）｜ npm `latest` = `0.3.6-beta`、`beta` = `0.3.6-beta`。
+
+**本版（0.3.6-beta）新增**：主题模式选择器（页头右上「🌐跟随/☀️浅色/🌙深色」分段控件，
+默认跟随 DSH 全局主题且实时换肤；强制模式用 DSH 官方双主题实值调色板自绘、localStorage
+持久化）+ 亮色层级修复（`--gw-surface/-2/-3` 语义表面令牌替换 12 处背景，解决 DSH 亮色
+主题 layer 令牌全白的「白底白卡」）+ `color-scheme` 随明暗自动设置。
 
 **本版（0.3.5-beta）核心修复**（用户截图驱动的内嵌观感修复）：
 - **亮色主题下内嵌看板错配深色**（关键）：DSH 把 `--dsw-alias-*` 令牌定义在父文档
@@ -74,8 +79,8 @@
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 运行中后端 PID 见下 |
 | 插件（运行中） | `v0.3.4-beta` | 状态 API 实测 `pluginVersion=0.3.4-beta`（用户已重启过一次） |
-| 插件（已安装待生效） | `v0.3.5-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
-| npm registry | `latest` = `0.3.5-beta`，`beta` = `0.3.5-beta` | 0.2.0 ~ 0.3.5 均已发布 |
+| 插件（已安装待生效） | `v0.3.6-beta` | 已装进 `dsh-home\node_modules\dsh-bot-gateway\`，**需重启 DSH 生效** |
+| npm registry | `latest` = `0.3.6-beta`，`beta` = `0.3.6-beta` | 0.2.0 ~ 0.3.6 均已发布 |
 
 ### 2.2 运行实例实况（探测时间 2026-10-09 13:4x）
 
