@@ -10,9 +10,19 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.6-beta`（已重装 `v0.3.7-beta`，**待再次重启生效**）｜ npm `latest` = `0.3.7-beta`、`beta` = `0.3.7-beta`。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.7-beta`（已本地重装 `v0.3.8-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`（**0.3.8-beta 未发布：npm token 已被吊销，需换新 token**）。
 
-**本版（0.3.7-beta）新增**：QQ 登录页支持切换账号——登录框下方常驻「切换账号」胶囊列表
+**本版（0.3.8-beta）修复**：**屏幕监视不可用**的根因是 `lib/screen-watch.js`（及 `lib/core.js`）
+用 `new URL(...).pathname` 手写解码自身目录——该方法不做百分号解码，安装路径含空格时得到
+`DSH%20Desktop` 伪路径，`existsSync` 恒为 false → 日志喊「捕获脚本缺失」并静默降级。
+**文件从未缺失**（`npm pack` 可验证）。改用 `fileURLToPath()`；已端到端实测真实拉起 electron
+捕获进程成功落盘截图。另修复：`downloadToFile` 跨作用域引用工厂闭包 `progress` 导致
+**无 Docker 机器一键安装 100% 失败**（ReferenceError）；`/api/status` 停止下发 `config`
+（无消费者的密钥泄漏）；`getSanitizedConfig` 递归遮蔽；Host 主机名白名单（封 DNS rebinding）；
+`workingDir` 命令注入；`taskkill` 补 error 监听；`await task.dispose()`；users.json 损坏不再
+静默清空覆盖；`pgrep || true` 三态区分；捕获进程重启改指数退避；交付锚记只在送达后写入。
+
+**上一版（0.3.7-beta）新增**：QQ 登录页支持切换账号——登录框下方常驻「切换账号」胶囊列表
 （`GetQuickLoginListNew` 带头像+昵称，当前号标绿「当前」禁用、持久化首选号标蓝「默认」），
 点击顶号切换（官方 webui 同款 `SetQuickLogin` 机制，无需扫码无登出），成功后
 `SetQuickLoginQQ` 持久化 → 重启登录新号；安全上限速登录白名单。配套修复：登录后也返回
