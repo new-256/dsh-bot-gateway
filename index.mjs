@@ -14,7 +14,7 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；发布时与 package.json version 同步） */
-const PLUGIN_VERSION = '0.3.7-beta';
+const PLUGIN_VERSION = '0.3.8-beta';
 
 import { Gateway } from './lib/core.js';
 import { createAdapter as createOneBotAdapter } from './lib/adapters/onebot11.js';
@@ -24,7 +24,7 @@ import { createAdapter as createFeishuAdapter } from './lib/adapters/feishu.js';
 import { createAdapter as createDingtalkAdapter } from './lib/adapters/dingtalk.js';
 import { NapCatClient } from './lib/napcat.js';
 import { createWebuiHandler } from './lib/webui.js';
-import { createLogger } from './lib/util.js';
+import { createLogger, resolveBotGatewayPath } from './lib/util.js';
 import { SettingsStore, deepMerge } from './lib/settings.js';
 import { createNapCatProcessManager } from './lib/napcat-process.js';
 import { resolve, dirname, join } from 'node:path';
@@ -296,9 +296,18 @@ export function apply(ctx, rawConfig) {
 
   // 0. 启动自检日志：后端 stderr 对桌面用户不可见，启动竞态/失败落盘可诊断
   //    （写入 <settingsPath 目录>/boot.log，超过 256KB 自动重写）
-  const bootLogPath = join(dirname(String(rawConfig?.settingsPath || DEFAULTS.settingsPath)), 'boot.log');
+  //    注意：rawConfig.settingsPath 默认为空串，dirname('') === '.' 会把 boot.log 丢到
+  //    进程 cwd（污染工作目录且不在数据目录旁）。必须与 SettingsStore 用同一套权威解析。
+  const bootLogPath = join(dirname(resolveBotGatewayPath(rawConfig?.settingsPath, 'settings.json')), 'boot.log');
+  // 全新安装时数据目录可能尚不存在，appendFile 会静默失败——恰恰丢掉最需要的首启诊断。
+  // 首次写入前确保目录存在（只做一次）。
+  let bootLogDirReady = false;
   const bootLog = async (msg) => {
     try {
+      if (!bootLogDirReady) {
+        await mkdir(dirname(bootLogPath), { recursive: true });
+        bootLogDirReady = true;
+      }
       const line = `[${new Date().toISOString()}] [v${PLUGIN_VERSION}] ${msg}\n`;
       const st = await stat(bootLogPath).catch(() => null);
       if (st && st.size > 262144) await writeFile(bootLogPath, line, 'utf8');

@@ -1,6 +1,6 @@
 {
   "name": "dsh-bot-gateway",
-  "version": "0.3.7-beta",
+  "version": "0.3.8-beta",
   "type": "module",
   "description": "DSH Bot Gateway：把 QQ(NapCat OneBot v11 / 官方机器人)/Telegram/飞书/钉钉 接成 DSH 的远程任务网关 —— 聊天里发消息即可建任务/续聊/查进度/收交付物（Cordis 宿主插件，零运行时依赖）",
   "main": "./index.mjs",
@@ -45,7 +45,9 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node test/smoke.mjs && node test/path-resolution-test.mjs && node test/settings-test.mjs && node test/users-test.mjs && node test/media-test.mjs && node test/ws-server-test.mjs && node test/adapter-test.mjs && node test/stagec-test.mjs && node test/qrcode-test.mjs && node test/qrcode-decode-test.mjs && node test/image-outbound-test.mjs && node test/file-outbound-test.mjs && node test/faces-test.mjs && node test/screen-watch-test.mjs && node test/pair-command-test.mjs",
+    "test": "node test/smoke.mjs && node test/path-resolution-test.mjs && node test/download-test.mjs && node test/settings-test.mjs && node test/users-test.mjs && node test/media-test.mjs && node test/ws-server-test.mjs && node test/adapter-test.mjs && node test/stagec-test.mjs && node test/qrcode-test.mjs && node test/qrcode-decode-test.mjs && node test/image-outbound-test.mjs && node test/file-outbound-test.mjs && node test/faces-test.mjs && node test/screen-watch-test.mjs && node test/pair-command-test.mjs",
+    "test:download": "node test/download-test.mjs",
+    "test:screen-e2e": "node test/screen-e2e-verify.mjs",
     "test:path": "node test/path-resolution-test.mjs",
     "test:smoke": "node test/smoke.mjs",
     "test:settings": "node test/settings-test.mjs",

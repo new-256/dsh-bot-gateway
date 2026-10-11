@@ -6,6 +6,69 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.8-beta] - 2026-10-11
+
+> **适配 DSH：0.2.1-alpha.1**
+
+### 修复：屏幕监视不可用（用户报告「缺 lib/desktop-capture.cjs」）
+- **根因不是文件缺失**：`lib/desktop-capture.cjs` 一直在包里（`npm pack` 可验证）。
+  真凶是 `lib/screen-watch.js` 用 `new URL(...).pathname` 手写解码自身目录——**该方法
+  不做百分号解码**，安装路径含空格（`...\AppData\Roaming\DSH Desktop\...`）时算出
+  `DSH%20Desktop` 伪路径，`existsSync` 恒为 false，于是日志喊「捕获脚本缺失」并静默降级。
+- 改用 `fileURLToPath()`（新增可测试接缝 `resolveCaptureScript()`）。
+- **同类 Bug 一并清除**：`lib/core.js` 的 `getPaths()` 同样手写解码，且**还漏查
+  `DSH_HOME`**——安装路径含空格时会凭空建目录、把 `tasks/state.json` 写到错误位置。
+  已改走 `util.js` 的权威实现，消除重复实现漂移。
+- **端到端实测**：真实拉起 electron 捕获进程并成功落盘截图（362.8KB）——
+  `npm run test:screen-e2e` 可复现。
+
+### 修复：无 Docker 机器一键安装 100% 失败（严重）
+- `lib/napcat-process.js` 的 `downloadToFile()` 位于**模块作用域**，却给
+  `createNapCatProcessManager` 工厂内的局部 `progress` 赋值。模块级函数看不到工厂闭包
+  → fetch 拿到响应头即抛 `ReferenceError: progress is not defined`，WSL 慢路径安装
+  （无 Docker 的机器）必然失败，面板只显示不可诊断的报错。
+- 改为经 `onProgress` 回调上报（不再跨作用域引用），并导出该函数 + 新增
+  `test/download-test.mjs` 锁定（含静态检查防回归）。
+
+### 安全
+- **状态接口不再下发配置**：`GET /api/status` 每 3 秒返回的 `config` 字段无任何前端
+  消费者，却会把各平台密钥反复送到浏览器。已移除（配置请走 `/api/settings`）。
+- **脱敏函数补齐递归**：`getSanitizedConfig()` 旧实现只遮 adapter 顶层 4 个字段，
+  漏掉嵌套的 `adapters.onebot11.napcatWebui.token` 等真实凭据；改为按键名模式递归遮蔽。
+- **封堵 DNS rebinding**：`validateRequestSecurity` 原先只比对 Host 的**端口**，
+  `Host: attacker.com:<port>` 可通过；现增加主机名白名单（仅 127.0.0.1/localhost/::1）。
+- **修复命令注入**：`resolveWslLaunchSpec` 把镜像元数据 `workingDir` 未转义拼进
+  `bash -c "cd ${cwd} && exec …"` 以 root 执行；现加白名单校验 + 单引号转义。
+- **XSS 收敛**：看板账号胶囊把 uin 拼进 `onclick` 的 JS 字符串上下文，`esc()` 的 HTML
+  实体在解析 JS 前已被解码（可闭合字符串注入）；uin 现强制收敛为数字。
+
+### 可靠性
+- **`taskkill` 补 `'error'` 监听**（3 处）：spawn 失败时只发 `'error'` 不发 `'close'`，
+  原实现会让 stop() 永挂 + 抛未捕获异常崩后端；现补错误通道与 15s 兜底超时。
+- **`dispose()` 改为 `await task.dispose()`**：原先未 await，rejection 逃逸成
+  unhandledRejection 可终止整个后端；且不等句柄释放就重建适配器会让用户会话变砖。
+- **users.json 损坏不再静默清空**：旧实现「按空表处理」后，下一次 persist 会用空表覆盖
+  磁盘（人格/模型丢失、被封禁用户自动解封，不可逆）。现损坏时改名留存为
+  `.corrupt-<ts>` 并拒绝写盘；持久化改用唯一临时名，避免并发 rename 抢同一路径。
+- **NapCat 存活探测区分三态**：`pgrep … || true` 让退出码恒为 0，把「探测失败」与
+  「未运行」混同，可能在已运行的发行版里再起一个 NapCat。现用显式哨兵，探测失败按
+  「已在运行」失败安全处理。
+- **捕获进程重启改指数退避**：原为固定 5 秒无限重试，永久性失败会形成崩溃-重启死循环；
+  现复用既有 `createBackoffScheduler`（5s→60s，存活超 1 分钟重置），`stop()` 中销毁。
+- **交付锚记只在送达后写入**：`sendReplyBurst` 现返回是否送达；OneBot11 `sendText` 在
+  `failed`/`error`/无连接时返回 `{ ok:false }`（超时仍按「结果未知、不重发」处理）。
+  失败却写锚记会导致该内容**永不重发**——用户静默收不到回复。
+- **启动日志落对位置**：`boot.log` 原用 `dirname(rawConfig.settingsPath)`，默认空串时
+  `dirname('')==='.'` 会写进 cwd；现与 SettingsStore 同一套权威解析，并在首次写入前建目录。
+
+### 测试
+- `test/path-resolution-test.mjs` 升级为**全仓扫描** `new URL(...).pathname` 反模式
+  （此前只扫 `util.js`，所以 screen-watch/core 的同款 Bug 一直漏网），并新增
+  「含空格路径下捕获脚本可定位」断言。
+- 新增 `test/download-test.mjs`、`test/screen-e2e-verify.mjs`
+  （真实 electron 捕获端到端，`npm run test:screen-e2e`）。
+- `test/wsl-slowpath-test.mjs` 补 try/finally：中途失败原本会残留临时 WSL 发行版占磁盘。
+
 ## [0.3.7-beta] - 2026-10-10
 
 > **适配 DSH：0.2.1-alpha.1**

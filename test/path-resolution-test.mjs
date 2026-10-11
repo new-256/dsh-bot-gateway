@@ -10,7 +10,7 @@
  * 重启后回退默认值」甚至覆盖 NapCat 的 WebUI token。此处锁定修复，防止回归。
  */
 
-import { mkdirSync, copyFileSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, copyFileSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -90,9 +90,65 @@ try {
   assert(!usesRawPathname, 'util.js 代码中不应再使用未解码的 new URL(...).pathname');
   assert(/fileURLToPath/.test(code), 'util.js 应改用 fileURLToPath 解码路径');
 
+  // ---- 全仓扫描：任何源文件都不得用未解码的 new URL(...).pathname 取自身目录 ----
+  // 历史教训：修复 util.js 时漏掉了 screen-watch.js / core.js，同一个 Bug 在两个
+  // 文件里继续存活（屏幕监视因此静默失效）。故此处覆盖全部源码而非单文件。
+  const stripComments = (s) => s
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const offenders = [];
+  const scan = (p) => {
+    let st;
+    try { st = readdirSync(p, { withFileTypes: true }); } catch { return; }
+    for (const e of st) {
+      const full = join(p, e.name);
+      if (e.isDirectory()) {
+        if (e.name === 'node_modules' || e.name === 'runtime-data') continue;
+        scan(full);
+        continue;
+      }
+      if (!/\.(mjs|cjs|js)$/.test(e.name)) continue;
+      const c = stripComments(readFileSync(full, 'utf8'));
+      if (/new URL\([^)]*\)\s*\.pathname/.test(c)) offenders.push(full);
+    }
+  };
+  scan(join(REPO, 'lib'));
+  for (const top of ['index.mjs', 'client.js']) {
+    try {
+      const c = stripComments(readFileSync(join(REPO, top), 'utf8'));
+      if (/new URL\([^)]*\)\s*\.pathname/.test(c)) offenders.push(join(REPO, top));
+    } catch { /* 文件可选 */ }
+  }
+  assert(
+    offenders.length === 0,
+    `以下文件仍用未解码的 new URL(...).pathname 取路径（会造出 %20 伪路径）:\n      ${offenders.join('\n      ')}`
+  );
+
+  // ---- 屏幕监视捕获脚本：含空格路径下必须解析到真实存在的文件 ----
+  // 锁死「缺 lib/desktop-capture.cjs，屏幕监视不可用」这一真实故障：
+  // 文件其实存在，是路径解码错误让 existsSync 恒为 false。
+  copyFileSync(join(REPO, 'lib', 'screen-watch.js'), join(LIB, 'screen-watch.js'));
+  copyFileSync(join(REPO, 'lib', 'desktop-capture.cjs'), join(LIB, 'desktop-capture.cjs'));
+  const probe2 = join(LIB, '_probe_capture.mjs');
+  writeFileSync(
+    probe2,
+    [
+      "import { resolveCaptureScript } from './screen-watch.js';",
+      "import { existsSync } from 'node:fs';",
+      'const p = resolveCaptureScript();',
+      "console.log(JSON.stringify({ p, hasEncoded: p.includes('%20'), exists: existsSync(p) }));",
+    ].join('\n'),
+    'utf8'
+  );
+  const out3 = execFileSync(process.execPath, [probe2], { cwd: LIB, env, encoding: 'utf8' });
+  const r3 = JSON.parse(out3.trim());
+  assert(!r3.hasEncoded, `捕获脚本路径不得含 %20 伪目录，实际: ${r3.p}`);
+  assert(r3.exists, `捕获脚本应能定位到真实文件，实际解析为: ${r3.p}`);
+
   console.log('  ✅ 含空格路径推导正确（无 %20 伪目录）');
   console.log('  ✅ DSH_HOME 环境变量优先级正确');
-  console.log('  ✅ 源码不再使用未解码的 pathname');
+  console.log('  ✅ 全仓源码无未解码 pathname 用法（扫描 lib/ + index.mjs + client.js）');
+  console.log('  ✅ 屏幕监视捕获脚本在含空格路径下可定位');
   console.log('  ✅ 含空格安装路径下的 DSH Home 推导 验证成功！');
 } finally {
   rmSync(ROOT, { recursive: true, force: true });

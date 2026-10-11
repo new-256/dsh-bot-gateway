@@ -76,53 +76,62 @@ function wslPath(p) {
 }
 
 // 1. 准备目录 + minirootfs
-await mkdir(TMP, { recursive: true });
-console.log('下载 Alpine minirootfs...');
-const res = await fetch('https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-minirootfs-3.20.3-x86_64.tar.gz');
-if (!res.ok) throw new Error(`HTTP ${res.status}`);
-const gz = Buffer.from(await res.arrayBuffer());
-const alpineTar = join(TMP, 'alpine.tar');
-await writeFile(alpineTar, gunzipSync(gz));
-console.log(`minirootfs 就绪 (${(gz.length / 1048576).toFixed(1)}MB gz)`);
-
-// 2. 清理旧构建器 → 导入
-if ((await wslExec(['--list', '--quiet'])).out.split(/\r?\n/).some((l) => l.trim() === BUILDER)) {
-  await wslExec(['--unregister', BUILDER]);
-}
-let r = await wslExec(['--import', BUILDER, join(TMP, 'builder'), alpineTar], 120000);
-if (r.code !== 0) throw new Error(`导入构建器失败: ${r.err || r.out}`);
-console.log('✓ 构建器发行版导入');
-
-// 3. 写脚本并运行（目标：alpine:latest）
-await writeFile(join(TMP, 'install.sh'), script + '\n', 'utf8');
-console.log('运行构建器脚本（拉取 alpine:latest）...');
-r = await wslExec(['-d', BUILDER, '-u', 'root', '--', 'sh', wslPath(join(TMP, 'install.sh')), wslPath(TMP)], 600000);
-console.log(r.out.trim());
-if (r.code !== 0) {
-  console.error('❌ 脚本失败:', r.err);
-  process.exit(1);
-}
-
-// 4. 校验产物
 const rootfsTar = join(TMP, 'rootfs.tar');
 const imgCfgPath = join(TMP, 'image-config.json');
 let pass = true;
-if (!existsSync(rootfsTar)) { console.error('❌ rootfs.tar 未产出'); pass = false; }
-else {
-  const { stat } = await import('node:fs/promises');
-  const st = await stat(rootfsTar);
-  console.log(`✓ rootfs.tar: ${(st.size / 1048576).toFixed(1)}MB`);
-}
-if (existsSync(imgCfgPath)) {
-  const cfg = JSON.parse(await readFile(imgCfgPath, 'utf8'));
-  console.log(`✓ image-config.json: entrypoint=${JSON.stringify(cfg.Entrypoint || cfg.entrypoint || [])}`);
-} else {
-  console.error('❌ image-config.json 未产出'); pass = false;
+
+// 全程 try/finally：慢路径涉及「导入临时 WSL 发行版 + 下载镜像」，中途任何一步抛错
+// 若不清理就会残留一个占磁盘的发行版（需手动 wsl --unregister 才能回收）。
+try {
+  await mkdir(TMP, { recursive: true });
+  console.log('下载 Alpine minirootfs...');
+  const res = await fetch('https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-minirootfs-3.20.3-x86_64.tar.gz');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const gz = Buffer.from(await res.arrayBuffer());
+  const alpineTar = join(TMP, 'alpine.tar');
+  await writeFile(alpineTar, gunzipSync(gz));
+  console.log(`minirootfs 就绪 (${(gz.length / 1048576).toFixed(1)}MB gz)`);
+
+  // 2. 清理旧构建器 → 导入
+  if ((await wslExec(['--list', '--quiet'])).out.split(/\r?\n/).some((l) => l.trim() === BUILDER)) {
+    await wslExec(['--unregister', BUILDER]);
+  }
+  let r = await wslExec(['--import', BUILDER, join(TMP, 'builder'), alpineTar], 120000);
+  if (r.code !== 0) throw new Error(`导入构建器失败: ${r.err || r.out}`);
+  console.log('✓ 构建器发行版导入');
+
+  // 3. 写脚本并运行（目标：alpine:latest）
+  await writeFile(join(TMP, 'install.sh'), script + '\n', 'utf8');
+  console.log('运行构建器脚本（拉取 alpine:latest）...');
+  r = await wslExec(['-d', BUILDER, '-u', 'root', '--', 'sh', wslPath(join(TMP, 'install.sh')), wslPath(TMP)], 600000);
+  console.log(r.out.trim());
+  if (r.code !== 0) {
+    console.error('❌ 脚本失败:', r.err);
+    pass = false;
+  } else {
+    // 4. 校验产物
+    if (!existsSync(rootfsTar)) { console.error('❌ rootfs.tar 未产出'); pass = false; }
+    else {
+      const { stat } = await import('node:fs/promises');
+      const st = await stat(rootfsTar);
+      console.log(`✓ rootfs.tar: ${(st.size / 1048576).toFixed(1)}MB`);
+    }
+    if (existsSync(imgCfgPath)) {
+      const cfg = JSON.parse(await readFile(imgCfgPath, 'utf8'));
+      console.log(`✓ image-config.json: entrypoint=${JSON.stringify(cfg.Entrypoint || cfg.entrypoint || [])}`);
+    } else {
+      console.error('❌ image-config.json 未产出'); pass = false;
+    }
+  }
+} catch (e) {
+  console.error('❌ 慢路径测试异常:', e?.message || e);
+  pass = false;
+} finally {
+  // 5. 清理（成功/失败/异常都要执行）
+  await wslExec(['--unregister', BUILDER]);
+  await unlink(rootfsTar).catch(() => {});
+  await unlink(imgCfgPath).catch(() => {});
 }
 
-// 5. 清理
-await wslExec(['--unregister', BUILDER]);
-await unlink(rootfsTar).catch(() => {});
-await unlink(imgCfgPath).catch(() => {});
 console.log(pass ? '✅ 慢路径端到端验证通过' : '❌ 验证失败');
 process.exit(pass ? 0 : 1);
