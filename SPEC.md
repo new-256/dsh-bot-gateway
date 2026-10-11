@@ -391,13 +391,20 @@ sender open_id / union_id；飞书单聊即 chat_id=ou_xxx 的 p2p）
 - `GET /bot-gateway/` — 状态页：
   - 适配器卡片 ×5：kind、状态灯（starting/connected/reconnecting/error/disabled/waiting-login）、
     详情（账号/错误）、OneBot11 卡片额外显示：登录态（NapCat WebUI）+ 二维码区（未登录时）
+    + 账号切换胶囊（已登录时：当前号标「当前」、持久化首选号标「默认」，点击即顶号切换）
     + 快速登录账号列表按钮 + 「网络配置指引」折叠（正向 ws://127.0.0.1:3001 / 反向 ws://<host>:3002）
   - 任务表：最近 20 个任务（id、adapter、标题、状态、时长、workspace）
   - 配置摘要 + 「本页地址仅本机可访问」
-  - 页面 JS 每 3s fetch `/bot-gateway/api/status` 重渲染（二维码 URL 变化时刷新 img）
-- `GET /bot-gateway/api/status` — JSON：`{adapters:[{kind,state,detail,selfId?}], napcat:{configured, isLogin, uin?, quickLoginList?}, tasks:[…], config:{…脱敏}, now}`
+  - 页面 JS 每 3s fetch `/bot-gateway/api/status` 重渲染（二维码 URL 变化时刷新 img）；
+    标签页隐藏时暂停轮询，`pagehide` 清理
+- `GET /bot-gateway/api/status` — JSON：`{adapters:[{kind,state,detail,selfId?}], napcat:{configured, isLogin, uin?, nick?, quickLoginList?, preferredUin?}, napcatProc:{…}, tasks:[…]}`
+  （**不再返回 `config` / `now`**：`config` 无任何前端消费者，却会随每 3s 一次的状态轮询把各平台密钥
+  反复下发到浏览器；配置数据请走 `/api/settings`）
 - `GET /bot-gateway/api/qr/onebot11/image` — 服务器代理拉取 NapCat 的 qrcode URL 并透传字节（content-type: image/png）
-- `POST /bot-gateway/api/qr/onebot11/refresh` — 重新 GetQQLoginQrcode（轮换二维码）
+- `POST /bot-gateway/api/qr/onebot11/refresh` — 重新 GetQQLoginQrcode（轮换二维码）；
+  成功返回 `{ok:true,result}` 并写入 10s 缓存，失败返回 **HTTP 502** + `{ok:false,error}`
+- `POST /bot-gateway/api/quick-login`、`POST /bot-gateway/api/switch-account` — 快速登录 / 顶号切换；
+  两者共用同一 uin 校验（`/^\d{5,12}$/` + 「本机快速登录列表」白名单，失败关闭）
 
 ## 6. 配置（cordis.patch.yml 行，DEFAULTS 后合并）
 
@@ -430,7 +437,14 @@ sender open_id / union_id；飞书单聊即 chat_id=ou_xxx 的 p2p）
 - 默认 `allowUsers: []` = **所有人都不能执行任务**（会收到带自己 ID 的提示）。
 - 远程任务继承全局权限预设（当前 danger-full-access = 完整权限）——allowlist 是唯一闸门，务必只加自己的账号。
 - 反向 WS 监听 127.0.0.1；如需跨机请自行加 accessToken 并改 listenHost（README 说明风险）。
-- 状态页只挂在本机 webServer 上。
+- **正向 WS 的 OneBot 访问令牌由插件自动生成并双写**：`ensureConfigs()` 会为 NapCat 侧
+  `onebot11.json` 的 `websocketServers[0].token` 生成随机令牌（容器模式下该服务监听
+  `0.0.0.0` 以便 WSL/容器端口映射可达），并把同一值写入网关侧
+  `adapters.onebot11.accessToken`。**不要把它改回空串**——空令牌等于把「以你的 QQ 身份
+  收发消息、读群列表」的完整控制权向本机任意进程（容器网络下同网段主机）开放。
+  两侧不一致时以 `onebot11.json` 为准自动自愈。
+- 状态页只挂在本机 webServer 上；HTTP 层做三重校验（Loopback 地址、**Host 主机名**白名单、
+  CSRF），主机名校验不可退化为只比端口——否则 DNS rebinding 可绕过。
 
 ## 7A. 多媒体与媒体库（v0.1.0-beta 后期）
 

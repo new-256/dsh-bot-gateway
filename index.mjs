@@ -14,7 +14,7 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；发布时与 package.json version 同步） */
-const PLUGIN_VERSION = '0.3.8-beta';
+const PLUGIN_VERSION = '0.3.9-beta';
 
 import { Gateway } from './lib/core.js';
 import { createAdapter as createOneBotAdapter } from './lib/adapters/onebot11.js';
@@ -261,26 +261,41 @@ async function mountAdapters(ctx, config, log, napcatManager) {
   gateway.registerAdapter(dtAdapter);
 
   await gateway.init();
-  await oneBotAdapter.start();
-  await qqAdapter.start();
-  await tgAdapter.start();
-  await fsAdapter.start();
-  await dtAdapter.start();
+
+  // 逐个启动并在失败时回滚已启动的适配器：任一个 start() 抛错都会让本函数抛出，
+  // 调用点拿不到 controller（`controller = await mountAdapters(...)` 未赋值），
+  // 于是清理阶段 `if (controller)` 跳过 → 已连上的 WS/定时器残留到进程退出，
+  // 表现为「插件没挂上，但旧适配器还在收消息」。
+  const started = [];
+  const allAdapters = [
+    ['onebot11', oneBotAdapter],
+    ['qqofficial', qqAdapter],
+    ['telegram', tgAdapter],
+    ['feishu', fsAdapter],
+    ['dingtalk', dtAdapter],
+  ];
+  try {
+    for (const [name, adapter] of allAdapters) {
+      await adapter.start();
+      started.push([name, adapter]);
+    }
+  } catch (e) {
+    log.error(`适配器启动失败，正在回滚已启动的 ${started.length} 个适配器:`, e.message);
+    for (const [name, adapter] of started.reverse()) {
+      try { await adapter.stop(); } catch (err) { log.warn(`回滚停止 ${name} 失败:`, err.message); }
+    }
+    try { await gateway.dispose(); } catch (err) { log.warn('回滚释放 Gateway 失败:', err.message); }
+    throw e;
+  }
 
   return {
     gateway,
     dispose: async () => {
       log.info('正在卸载 Gateway 与停止所有 5 大平台适配器...');
-      try {
-        await oneBotAdapter.stop();
-        await qqAdapter.stop();
-        await tgAdapter.stop();
-        await fsAdapter.stop();
-        await dtAdapter.stop();
-        await gateway.dispose();
-      } catch (e) {
-        log.error('清理过程报错:', e);
+      for (const [name, adapter] of started) {
+        try { await adapter.stop(); } catch (e) { log.warn(`停止 ${name} 适配器报错:`, e.message); }
       }
+      try { await gateway.dispose(); } catch (e) { log.error('释放 Gateway 报错:', e); }
     }
   };
 }

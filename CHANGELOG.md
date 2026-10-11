@@ -6,6 +6,76 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.9-beta] - 2026-10-11
+
+> **适配 DSH：0.2.1-alpha.1**
+
+> 本版承接 0.3.8-beta（因 npm token 失效，0.3.8 只发到了 GitHub），把代码审计的
+> 其余高危项一次修完，**是首个同时进入 npm 的版本**。
+
+### 安全
+- **OneBot 控制通道不再裸奔**（高危）：`ensureConfigs()` 原先生成
+  `host: 0.0.0.0` + `token: ''` 的 WS 服务配置 —— 本机任意进程（容器网络下同网段主机）
+  连上 3001 即获得完整 OneBot 控制权（以你的 QQ 身份收发消息、读群列表），无需任何凭据。
+  现自动生成随机令牌并**双写**：NapCat 侧 `onebot11.json` 与网关侧
+  `adapters.onebot11.accessToken`；两侧不一致时以 `onebot11.json` 为准自愈。
+  （容器模式 `host` 保持 `0.0.0.0` 是必需的——网关经 WSL 虚拟机 IP 直连，绕过不可靠的
+  localhost 中继；令牌才是这道口的正确闸门。**首次生效需重启 NapCat**。）
+- **`/api/quick-login` 补齐校验**：原先不校验 uin、不走「本机快速登录列表」白名单，
+  与 `switch-account` 安全强度漂移。现两者共用同一校验函数（正则 + 白名单，失败关闭）。
+- **副作用 GET 的跨站防护**：`/api/qr/onebot11/image`、`/api/qqofficial/bot-info|qr.png`
+  有真实副作用/外呼配额，此前只受 POST 的 CSRF 校验保护。现对这几个路由在
+  `Sec-Fetch-Site: cross-site` 时直接 403（不误伤看板自身的顶层导航 `none` 与同源子资源
+  `same-origin`）。
+
+### 可靠性
+- **发送失败不再被吞、上层不再误记「已送达」**（用户静默收不到回复且永不重发）：
+  `sendReplyBurst` 现返回是否送达；五个适配器的文本发送统一为
+  「成功 `{ok:true}` / 确证失败 `{ok:false,error}`」，并补齐各平台的业务错误判定——
+  **钉钉 `errcode`、飞书 `code`（HTTP 200 也算失败）**、QQ 官方被动回复窗口/条数上限
+  （失败时回退 `seqUsed` 额度）、Telegram `res.ok`。未送达时**不写防重锚**，保留重试机会。
+  OneBot11 的 `status:'timeout'` 保持「结果未知、不重发」策略（只记日志）。
+- **`awaitIdleSafe` 增加绝对兜底超时**（默认 30 分钟）：此前唯一放行条件是收到
+  `agent/status: idle`，若 idle 永不到来，回合会永久挂起——该用户后续所有消息都排在链尾
+  永不执行（表现为「机器人死了但状态 running」），且每次挂起泄漏一个事件监听器。
+- **五处 `core.onMessage(...)` 补 rejection 兜底**：未处理的 rejection 会按 Node 默认策略
+  终止整个 DSH 后端。用 `Promise.resolve(...).catch(...)` 包裹，兼容同步/异步两种 core 实现。
+- **`dispose()` 清理自动重启计时器并置 `userStopped`**：此前插件已卸载，计时器到点仍会把
+  NapCat 重新拉起（用户以为「关了还在跑」）。
+- **适配器启动失败回滚**：`mountAdapters` 中途抛错时，此前已启动的适配器无人能停
+  （WS/定时器残留到进程退出）；现逆序 stop + 释放 Gateway。
+- **`users.json` 损坏不再静默清空覆盖**、**`settings.save` 先落盘成功再提交内存**
+  （原写失败会让内存与磁盘分叉，表现为「保存成功但重启回退」）、**users/state 用唯一临时名**
+  避免并发 rename 抢同一路径。
+- **`webui.json` / `onebot11.json` 全部改为原子写**（唯一临时名 + rename）：此前三处
+  非原子读改写并发会互相覆盖旧快照（token / `autoLoginAccount` 被冲掉），读方还可能读到
+  写了一半的 JSON。登录轮询回写 `autoLoginAccount` 前重读并合并，避免丢更新。
+- **`JSON.parse` 与空 catch 治理**：登录轮询里 `webui.json` 解析失败此前被空 catch 吞掉，
+  结果是「首选账号回写永久失效、每次重启都要扫码」且日志无痕；现已显式告警。轮询外层
+  空 catch 也改为记日志。
+- **`readJsonBody` 加固**：1MB 体积上限、15s 超时、监听 `aborted`（此前可被慢速请求挂住）。
+- **`reconfigure` 串行化**：两次保存交错会丢配置并重复挂载适配器（双 Telegram 轮询 =
+  409 永久失聪）。
+- **`createWsServer` 无 `onError` 时也记日志**（监听失败原本静默无声，状态永远停在 starting）。
+- **沙箱判定改 fail-closed**：`persona` 取不到（users 未就绪 / chatKey 未注册）时此前被当作
+  「无沙箱的全局管理员」，`/pair`（外带手机配对令牌）与 `/cwd <任意路径>` 会放行。
+- **Telegram 图片/文档上传超时放宽到 120s**（multipart 最大 20MB，15s 会在慢网误杀本该成功
+  的上传；与 onebot11 文件上传的 120s 对齐）。文本发送仍 15s；其余发送类 `fetch` 也补上了
+  超时（此前卡住会堵住该用户后续所有消息，因为发送在任务链上）。
+- **看板轮询**：标签页隐藏时暂停、可见时立即刷新、`pagehide` 清理（此前无脑 3s 打一轮，
+  服务端每次都连带打数个 NapCat 接口）。
+
+### 测试
+- 新增 `test/download-test.mjs`（`downloadToFile` 进度回调 + 跨作用域静态检查）。
+- `test/path-resolution-test.mjs` 全仓扫描 `new URL(...).pathname` 反模式 + 捕获脚本可定位断言。
+- `test/wsl-slowpath-test.mjs` 补 try/finally（中途失败原本残留临时 WSL 发行版占磁盘）。
+- `npm run test:screen-e2e` 可复现「真实拉起 electron 捕获进程并落盘截图」。
+
+### 文档
+- `SPEC.md` 同步：status 响应不再含 `config`/`now`；refresh 失败返回 502；
+  快速登录/切换账号共用 uin 校验；OneBot 正向 WS 令牌机制与「勿改回空串」；
+  Host 主机名白名单不可退化为只比端口。
+
 ## [0.3.8-beta] - 2026-10-11
 
 > **适配 DSH：0.2.1-alpha.1**
