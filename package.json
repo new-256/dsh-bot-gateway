@@ -66,7 +66,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/new-256/dsh-bot-gateway.git"
+    "url": "git+https://github.com/new-256/dsh-bot-gateway.git"
+  },
+  "publishConfig": {
+    "tag": "latest"
   },
   "bugs": "https://github.com/new-256/dsh-bot-gateway/issues",
   "license": "MIT"
