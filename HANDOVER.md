@@ -10,17 +10,23 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.7-beta`（已本地重装 `v0.3.8-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`（**0.3.8-beta 未发布：npm token 已被吊销，需换新 token**）。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.7-beta`（已本地重装 `v0.3.9-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`（**0.3.8/0.3.9 未进 npm：`~/.npmrc` 里的两个 token 均 401 无效，且本机 npm 实际读的是 `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖），该文件里没有 token**）。
 
-**本版（0.3.8-beta）修复**：**屏幕监视不可用**的根因是 `lib/screen-watch.js`（及 `lib/core.js`）
+**本版（0.3.9-beta）**：把代码审计 37 条的剩余高危项全部修完。要点：OneBot 正向 WS
+由 `0.0.0.0` + 空 token 改为自动生成随机令牌并双写（`onebot11.json` ↔
+`adapters.onebot11.accessToken`，不一致时自愈；**首次生效需重启 NapCat**）；五平台
+`sendText` 统一 `{ok}/{ok:false}` 契约并补齐业务错判定（钉钉 `errcode`、飞书 `code`），
+未送达不写防重锚；`awaitIdleSafe` 加绝对兜底超时；`core.onMessage` 补 rejection 兜底；
+`webui.json`/`onebot11.json` 改原子写；`dispose()` 清理重启计时器；沙箱判定 fail-closed；
+`/api/quick-login` 补齐白名单校验；副作用 GET 增加 cross-site 403；Telegram 上传超时 120s。
+`SPEC.md` 已同步。
+
+**上一版（0.3.8-beta）**：**屏幕监视不可用**的根因是 `lib/screen-watch.js`（及 `lib/core.js`）
 用 `new URL(...).pathname` 手写解码自身目录——该方法不做百分号解码，安装路径含空格时得到
 `DSH%20Desktop` 伪路径，`existsSync` 恒为 false → 日志喊「捕获脚本缺失」并静默降级。
 **文件从未缺失**（`npm pack` 可验证）。改用 `fileURLToPath()`；已端到端实测真实拉起 electron
 捕获进程成功落盘截图。另修复：`downloadToFile` 跨作用域引用工厂闭包 `progress` 导致
-**无 Docker 机器一键安装 100% 失败**（ReferenceError）；`/api/status` 停止下发 `config`
-（无消费者的密钥泄漏）；`getSanitizedConfig` 递归遮蔽；Host 主机名白名单（封 DNS rebinding）；
-`workingDir` 命令注入；`taskkill` 补 error 监听；`await task.dispose()`；users.json 损坏不再
-静默清空覆盖；`pgrep || true` 三态区分；捕获进程重启改指数退避；交付锚记只在送达后写入。
+**无 Docker 机器一键安装 100% 失败**（ReferenceError）。
 
 **上一版（0.3.7-beta）新增**：QQ 登录页支持切换账号——登录框下方常驻「切换账号」胶囊列表
 （`GetQuickLoginListNew` 带头像+昵称，当前号标绿「当前」禁用、持久化首选号标蓝「默认」），
