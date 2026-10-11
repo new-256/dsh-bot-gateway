@@ -10,7 +10,15 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.7-beta`（已本地重装 `v0.3.9-beta`，**待重启生效**）｜ npm `latest` = `0.3.7-beta`（**0.3.8/0.3.9 未进 npm：`~/.npmrc` 里的两个 token 均 401 无效，且本机 npm 实际读的是 `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖），该文件里没有 token**）。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 `v0.3.7-beta`（已本地重装 `v0.3.9-beta`，**待重启生效**）｜ npm `latest` = **`0.3.9-beta`**（已在 registry 可装）、`beta` = `0.3.7-beta`（**滞后**）。
+
+> **npm 发布方式（重要）**：本机 `~/.npmrc` 里的 token 均已失效，且 npm 实际读的是
+> `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖，该文件无 token）。**可用通道是 DSH 的
+> `repo_push_access`**（凭据在 DSH credential storage，账号 `luchenglong`，`action:publish`）。
+> 预发布版本 npm 强制要求 tag，而该工具不暴露 `--tag` → 故在 `package.json` 里声明
+> `"publishConfig": { "tag": "latest" }`，让 `npm i dsh-bot-gateway`（README 的写法）装到最新版。
+> **若要让 `@beta` 也指向最新版**，需在有效 token 下执行一次：
+> `npm dist-tag add dsh-bot-gateway@0.3.9-beta beta`。
 
 **本版（0.3.9-beta）**：把代码审计 37 条的剩余高危项全部修完。要点：OneBot 正向 WS
 由 `0.0.0.0` + 空 token 改为自动生成随机令牌并双写（`onebot11.json` ↔
