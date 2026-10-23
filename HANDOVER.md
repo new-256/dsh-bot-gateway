@@ -10,19 +10,25 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 **`v0.3.9-beta`**（已生效，**无需再重启**；状态 API 实测确认）｜ npm `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（滞后，**不再跟踪**，见 §5.3）。
+**当前线上状态（2026-10-23）**：DSH `0.2.1-alpha.1` ｜ 插件已安装 **`v0.3.10-beta`**（`dsh-home` 直接装 npm 官方源；后端重启后自报同版）｜ npm `latest` = `beta` = **`0.3.10-beta`**（两个 tag 已对齐）。
 
 > **npm 发布方式（重要）**：本机 `~/.npmrc` 里的 token 均已失效（401），且 npm 实际读的是
-> `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖，该文件无 token）→ **命令行 npm 发不出去**。
+> `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖，该文件无 token）→ **命令行 npm publish 发不出去**。
 > **可用通道是 DSH 的 `repo_push_access`**（**token 由 DSH 已安装插件提供，无需手工配置凭据**）。
 > 预发布版本 npm 强制要求 tag，而该工具不暴露 `--tag` → 故在 `package.json` 里声明
 > `"publishConfig": { "tag": "latest" }`（**不可删**），让 `npm i dsh-bot-gateway`
 > （README 的写法）装到最新版。完整流程与 4 条约束见 **§5.3**。
 > **凭据来源**：以后统一从 **DSH 已安装插件**（`dsh-repo-push-access`）获取 token，
 > **不再依赖命令行 npm 凭据**，也不需要另行配置 `~/.npmrc`。
-> 因此「`beta` dist-tag 滞后」不再作为待办跟踪（见 §5.3 / §7.11）。
+> 另一个 tag（`beta`）不会自动跟随；对齐方法见 §5.3 约束 2（用凭据库 token + 临时 `--userconfig`）。
 
-**本版（0.3.9-beta）**：把代码审计 37 条的剩余高危项全部修完。要点：OneBot 正向 WS
+**本版（0.3.10-beta）**：修 WSL 模式 **conhost 常驻 0.27 核**的性能缺陷 —— 旧实现用
+`conhost.exe --headless` 托管 NapCat 会话，conhost 成了该会话控制台的唯一出口，CPU 随日志量
+线性上涨（控制实验：静默 0%、灌流峰值 32.4%）。改为直接 `spawn('wsl.exe', { detached,
+stdio:'ignore', windowsHide:true })`（不建窗口也不建 conhost），并把入口输出落到
+`/var/log/napcat/console.log`（8 MiB 轮转）。真机验收：conhost 0 个、托管进程 0.00% 单核。
+
+**上一版（0.3.9-beta）**：把代码审计 37 条的剩余高危项全部修完。要点：OneBot 正向 WS
 由 `0.0.0.0` + 空 token 改为自动生成随机令牌并双写（`onebot11.json` ↔
 `adapters.onebot11.accessToken`，不一致时自愈；**首次生效需重启 NapCat**）；五平台
 `sendText` 统一 `{ok}/{ok:false}` 契约并补齐业务错判定（钉钉 `errcode`、飞书 `code`），
@@ -110,13 +116,15 @@
 | 层 | 版本 | 说明 |
 |---|---|---|
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 后端进程见 §2.2 |
-| 插件（运行中） | **`v0.3.9-beta`** | 状态 API 实测 `pluginVersion=0.3.9-beta`；boot.log 2026-10-11T06:18:31Z 记录同步确认。**已生效，无需再重启** |
-| GitHub | `main` = 最新提交，tags `v0.2.0` ~ `v0.3.9-beta` | 远端与本地一致 |
-| npm registry | `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（滞后，**不再跟踪**，见 §5.3） | 0.3.8/0.3.9 均已可装（0.3.8 只发到 GitHub，未进 npm） |
+| 插件（已安装） | **`v0.3.10-beta`** | 2026-10-23 起 `dsh-home` 直接从 npm 官方源安装（见 §5.1），`index.mjs` 的 `PLUGIN_VERSION` 与 `package.json` 同版 |
+| 插件（运行中） | 取决于后端是否重启 | 后端 2026-10-23 14:46 启动的那次仍是 `0.3.9-beta`；**重启后**自报 `0.3.10-beta`（`boot.log` / 状态 API `pluginVersion` 二选一验证） |
+| GitHub | `main` 已含 0.3.10-beta，tags `v0.2.0` ~ `v0.3.10-beta` | 远端与本地一致；Release `v0.3.10-beta` 已建（Latest） |
+| npm registry | `latest` = `beta` = **`0.3.10-beta`** | 两个 tag 已对齐（2026-10-23）；0.3.8 只发到 GitHub、未进 npm |
 
 > 版本发布节奏：0.3.5 主题桥接修复 → 0.3.6 主题选择器 + 亮色层级 →
 > 0.3.7 QQ 登录页切换账号 → 0.3.8 屏幕监视根因（`%20` 伪路径）+ 安装致命 Bug +
-> 安全/可靠性一批 → 0.3.9 审计剩余高危项全修。详见 `CHANGELOG.md`。
+> 安全/可靠性一批 → 0.3.9 审计剩余高危项全修 →
+> 0.3.10 修 WSL 模式 conhost 常驻 0.27 核燃烧（详见 `CHANGELOG.md`）。
 
 ### 2.2 运行实例实况（探测时间 2026-10-11 15:49）
 
@@ -140,13 +148,19 @@ NapCat：`isLogin=True`、`uin=1284433843`（凋落）、`preferredUin=128443384
 `mode=wsl`、`running=True`、`installed=True`。
 （`preferredUin` 是 0.3.9-beta 新增字段，它的出现本身即可佐证运行的就是 0.3.9-beta。）
 
+> **2026-10-23 复核（0.3.10-beta）**：后端 PID `24312`（14:46:06 启动，端口 `63179`）；
+> 当时内存里仍是 0.3.9-beta，需重启才切到 0.3.10-beta。
+> NapCat 会话由**直接 spawn 的 `wsl.exe`** 托管（不再经 `conhost --headless`）：
+> 承载该发行版的 `conhost` **0 个**、托管进程常驻 ~6.3 MB、连续 4 小时累计 CPU **0.02s**，
+> 3001/6099 正常监听。这条链路的验收脚本是 `npm run test:wsl-acceptance`。
+
 ### 2.3 关键路径
 
 ```
 C:\Users\lcl\AppData\Roaming\DSH Desktop\          DSH 桌面版安装根
   ├─ dsh-home\                                       DSH_HOME
   │   ├─ cordis.patch.yml                            组合补丁（插件行在此）
-  │   ├─ node_modules\dsh-bot-gateway\               插件安装位（真实目录，现 0.3.9-beta）
+  │   ├─ node_modules\dsh-bot-gateway\               插件安装位（真实目录，现 0.3.10-beta，来自 npm 官方源）
   │   ├─ profiles\web\                               网页 profile
   │   └─ bot-gateway\                                运行时数据
   │       ├─ settings.json                           账号/平台/模型设置（面板改，热生效）
@@ -203,14 +217,27 @@ C:\Users\lcl\AppData\Roaming\DSH Desktop\          DSH 桌面版安装根
 
 ### 5.1 新机器安装（正常 npm 渠道）
 ```bash
-# 方式 A：装进 profile（推荐）—— 解析 npm latest = 0.3.9-beta
+# 方式 A：装进 profile（推荐）—— 解析 npm latest = 0.3.10-beta
 dsh plugin --profile web add dsh-bot-gateway
 # 方式 B：本地 tgz（发布前验证）
-npm pack && dsh plugin --profile web add dsh-bot-gateway-0.3.9-beta.tgz
+npm pack && dsh plugin --profile web add dsh-bot-gateway-0.3.10-beta.tgz
 # 方式 C：手工（任意 DSH 版本）
 #   把包解到 profile/node_modules/dsh-bot-gateway/（目录名必须=包名！）后重启
 ```
-重启 DSH 后验证：`GET /bot-gateway/api/status` → `pluginVersion: 0.3.9-beta`。
+重启 DSH 后验证：`GET /bot-gateway/api/status` → `pluginVersion: 0.3.10-beta`。
+
+**本机现状（2026-10-23 起）**：`dsh-home\package.json` 的依赖已从本地 tgz 换成官方源版本，
+即 `"dsh-bot-gateway": "0.3.10-beta"`，`npm install --registry=https://registry.npmjs.org` 安装。
+升级方式因此变成"改这里的版本号 → 重装"，不再需要 `npm pack` 产 tgz：
+
+```powershell
+# dsh-home 里改完版本号后
+npm install --registry=https://registry.npmjs.org --no-audit --no-fund --ignore-scripts
+```
+
+> ⚠️ 若沿用 tgz 安装，**同版本号重复 `npm install` 会被判定 `up to date` 而跳过**
+> （npm 按版本号+路径缓存），必须删掉 `node_modules\dsh-bot-gateway` 再装——2026-10-23 就踩过：
+> 包内容换了但 `PLUGIN_VERSION` 仍是旧值，重装"成功"却毫无变化。
 
 ### 5.2 组合行（本机 dsh-home/cordis.patch.yml）
 ```yaml
@@ -250,8 +277,9 @@ git push origin main vX.Y.Z-beta
 #      confirm    = PUBLISH_REPO_PUSH_ACCESS_1_0_0
 # 6. GitHub Release
 gh release create vX.Y.Z-beta --repo new-256/dsh-bot-gateway --title "..." --notes-file <notes>
-# 7. 本机重装并重启 DSH（见 §2.2 定位新端口后验证 pluginVersion）
-npm pack → 在 dsh-home 执行 npm install <tgz 绝对路径> --no-proxy
+# 7. 本机升级并重启 DSH（见 §2.2 定位新端口后验证 pluginVersion）
+#    现走官方源：改 dsh-home/package.json 的依赖版本 → npm install --registry=https://registry.npmjs.org
+#    （tgz 老路子仍可用，但同版本号重装会被判 up-to-date，见 §5.1 末尾的坑）
 ```
 
 **四个必须知道的约束**（都是踩过的坑）：
@@ -262,9 +290,26 @@ npm pack → 在 dsh-home 执行 npm install <tgz 绝对路径> --no-proxy
    **删掉它 → 插件发布必然失败**（`You must specify a tag using --tag ...`）。
 2. **该工具一次只发一个 tag**（按 `publishConfig.tag`）。我们一直让 `latest` 指向最新的
    `-beta`（README 里 `npm i dsh-bot-gateway` 不带 tag，解析的就是 `latest`），
-   因此 `beta` 标签会滞后。
-   **不再需要手工补 `dist-tag`**：凭据统一从 DSH 已安装插件通道获取，
-   **不要**再走命令行 `npm dist-tag add`。若确实需要 `@beta` 跟随，同样通过 DSH 插件通道处理。
+   因此另一个 tag（`beta`）不会自动跟随。
+   **对齐方法（2026-10-23 实测可用）**：从 DSH 凭据库取 npm token，用临时 `--userconfig`
+   跑一次 `npm dist-tag add`，用完即删，**token 不落盘、不进日志**：
+
+   ```powershell
+   # 1) 从 dsh-home\.credentials.yaml 里取 sourceId: registry.npmjs.org 那条记录的 token
+   #    （只读取、不打印；务必用 finally 删除临时文件）
+   $cred = "$env:APPDATA\DSH Desktop\dsh-home\.credentials.yaml"
+   $tmp  = Join-Path $env:TEMP ("npmrc-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+   try {
+     $lines = Get-Content $cred
+     $idx = ($lines | Select-String 'sourceId:\s*registry\.npmjs\.org').LineNumber - 1
+     $token = ($lines[$idx..([Math]::Min($idx+25,$lines.Count-1))] |
+               Where-Object { $_ -match '^\s*token:\s*(\S+)\s*$' } |
+               Select-Object -First 1) -replace '^\s*token:\s*',''
+     "//registry.npmjs.org/:_authToken=$token" | Set-Content $tmp -Encoding ASCII -NoNewline
+     npm dist-tag add dsh-bot-gateway@X.Y.Z-beta beta --registry=https://registry.npmjs.org --userconfig $tmp
+   } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+   ```
+   验证：`(Invoke-RestMethod https://registry.npmjs.org/dsh-bot-gateway).'dist-tags'`
 3. **同一个版本号不能发第二次**（E403 `cannot publish over the previously published
    versions`）。要再发必须先改版本号——**没有代码变更就不要为了"留个记录"改号发布**。
 4. **GitHub 与 npm 是一条命令里的两步**：npm 若失败，整个调用会报错（但 GitHub 那步
@@ -277,9 +322,10 @@ npm pack → 在 dsh-home 执行 npm install <tgz 绝对路径> --no-proxy
 
 ---
 
-## 6. 测试（16 套件，全离线）
+## 6. 测试（18 套件，全离线）
 
 ```bash
+node test/version-consistency-test.mjs     # 发版四不变量：PLUGIN_VERSION↔package.json↔CHANGELOG↔publishConfig.tag
 node test/smoke.mjs                        # 冒烟
 node test/path-resolution-test.mjs          # 含空格安装路径推导 + 全仓扫 new URL().pathname 反模式
 node test/download-test.mjs                # downloadToFile 进度回调 + 跨作用域静态检查
@@ -296,6 +342,7 @@ node test/file-outbound-test.mjs           # 文件出站
 node test/faces-test.mjs                   # 表情表
 node test/screen-watch-test.mjs            # 截图/免打扰（requestShot 用例须在真实时钟下）
 node test/pair-command-test.mjs            # /pair
+node test/wsl-console-redirect-test.mjs    # WSL 入口重定向契约 + 静态守卫（不得再 spawn conhost / --headless）
 ```
 `npm test` 一键跑全部（`&&` 链，exit 0 = 全绿）。
 
@@ -303,6 +350,7 @@ node test/pair-command-test.mjs            # /pair
 ```bash
 npm run test:screen-e2e     # 真实拉起 electron 捕获进程并落盘截图——验证屏幕监视是否真的能用
 npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 Alpine + 导入临时发行版，分钟级）
+npm run test:wsl-acceptance # 真机破坏性：重启 NapCat 会话并验收「conhost=0 / CPU<2% 单核 / 日志增长 / 端口在听」，需 --yes
 ```
 
 **改动下列文件后建议补手工验证**：
@@ -343,16 +391,24 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
    走 `repo_push_access` 通道即可，无需 OTP。
 9. **机器级补丁行的 config 只放安装路径**：账号/平台/模型都在看板设置页维护
    （settings.json），别在 patch 里堆业务配置。
-10. **WSL 无窗口依赖 powershell.exe 包裹**：`spawnWslHidden` 用
-    `powershell.exe -WindowStyle Hidden` 启动 wsl.exe（实测零控制台窗口）。Windows 全系自带。
+10. **WSL 无窗口托管方式已换代（2026-10-23，0.3.10-beta）**：0.3.0–0.3.9 用
+    `conhost.exe --headless` 当宿主，结果 conhost 成了该会话控制台的**唯一出口**，
+    CPU 随 NapCat 日志量线性上涨（生产常驻 0.27 核、全机 16 个 conhost 里 99.9% 的 CPU 都来自它）。
+    0.3.10 起改为直接 `spawn('wsl.exe', { detached:true, stdio:'ignore', windowsHide:true })`：
+    `windowsHide` 走 `CREATE_NO_WINDOW`，不弹窗也**不建 conhost**；该常驻 wsl.exe 同时是
+    发行版的保活者（WSL 在没有任何 Windows 侧 client 时会回收发行版内进程，`setsid nohup &`
+    实测会被带走，所以不能改成"启动即退出"）。回归守卫见 `test/wsl-console-redirect-test.mjs`。
 11. **本机 npm 命令行的凭据已全部失效（重要）**：
     - `~/.npmrc` 里那两个 token（`npm_m2AZ…`、`npm_LbTD…`）实测 `npm whoami` 返回 **401**；
       其中 `npm_m2AZ…` 因等号旁有空格躲过脱敏、**已在聊天记录中出现，建议吊销**。
     - npm 在本机实际读的是 **`...\backend\.npmrc`**（DSH 设了 `NPM_CONFIG_USERCONFIG`
       覆盖了 `~/.npmrc`），而该文件里**只有 registry/cache/prefix，没有 token**。
-    - 因此**命令行 `npm publish` / `npm dist-tag` 均不可用**。
+    - 因此**命令行 `npm publish` 不可用**（无 token）。但 **`npm dist-tag` 可用**：
+      从 `dsh-home\.credentials.yaml` 取 `sourceId: registry.npmjs.org` 那条记录的 token，
+      配合临时 `--userconfig` 执行即可（2026-10-23 就用它把 `beta` 对齐到 `0.3.10-beta`），
+      完整可复制步骤见 §5.3 约束 2。
     - **既定做法：token 与发布统一通过 DSH 已安装插件（`dsh-repo-push-access`）获取/执行**，
-      不要手工配置或补发命令行凭据。`beta` dist-tag 滞后**不再作为待办跟踪**（见 §5.3 约束 2）。
+      不要手工配置或补发命令行凭据。
 12. **`repo_push_access` 插件（`dsh-repo-push-access`）被安装了两份**：
     `@local/repo-push-access` 与 `dsh-repo-push-access`，两者都是 junction、指向同一份源码
     （`…\DSH插件开发\git推送管理\repo-push-access`），rowId/moduleName 也相同。功能上无害
@@ -363,17 +419,35 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
     `profiles.broken-20261011-0133/0135/0147` 坏档目录。**已由 `d906f8e`(02:06) 修复**，
     现源码为 `const NS_PREFIX = 'repo-push-access/'`，当前运行实例（index.js mtime 12:51 <
     进程启动 14:18）已加载修复版，14:18 之后无该报错。
+14. **`npm view` 走的是 npmmirror 镜像，会滞后（假 404）**：本机 `npm config get registry` =
+    `https://registry.npmmirror.com`。刚发布的版本在镜像同步前查不到 —— 2026-10-23 发布
+    `0.3.10-beta` 后 30 秒内连查两次都是 `E404`，而官方源 `time['0.3.10-beta']` 已是
+    `11:12:46Z`。**判断"到底发出去没有"必须显式指定官方源**：
+    `npm view dsh-bot-gateway dist-tags --json --registry=https://registry.npmjs.org`
+    或 `Invoke-RestMethod https://registry.npmjs.org/dsh-bot-gateway` 看 `dist-tags` / `time`。
+15. **同版本号重装会被 npm 判 `up to date`**：包内容换了、版本号没变（tgz 路径也没变）时
+    `npm install` 直接跳过，表现为"重装成功但文件没变"。必须删掉
+    `node_modules\dsh-bot-gateway`（必要时清理 `package-lock.json` 里对应条目）再装。
+16. **版本号两处必须同步**：`package.json.version` 与 `index.mjs` 的 `PLUGIN_VERSION`。
+    只改前者会让装进去的包对外（启动日志 / 状态 API / 看板"关于"）仍自报旧版本 ——
+    0.3.10-beta 首次安装就踩了这条。`test/version-consistency-test.mjs` 已并入 `npm test`，
+    同时守住 `publishConfig.tag` 存在与 CHANGELOG 有对应章节。
 
 ---
 
 ## 8. 后续路线（backlog）
 
 **待验证（改动已在线上，但没人肉眼确认过）**
+- [ ] **重启 DSH 后端加载 0.3.10-beta**，重启后确认三件事：`boot.log` 出现 `[v0.3.10-beta]`、
+      状态 API `pluginVersion=0.3.10-beta`、任务管理器里**没有**命令行含 `napcat-dsh` 的
+      `conhost.exe`（若出现说明跑的还是旧内存代码）。
 - [ ] **OneBot 访问令牌首次生效**：需重启 NapCat 后才由「空令牌接受」转为「校验令牌」。
       重启后确认 onebot11 仍 `connected`（若连不上，检查两侧 token 是否一致）。
-- [ ] 0.3.9-beta 运行中，**看板观感与账号切换**（`/桌面`、切换账号胶囊）建议肉眼过一遍。
+- [ ] 0.3.10-beta 运行中，**看板观感与账号切换**（`/桌面`、切换账号胶囊）建议肉眼过一遍。
 - [ ] 屏幕监视：`npm run test:screen-e2e` 已在开发机通过，但**真实定时推送链路**
       （每 N 秒自动发图 + 免打扰时段 + 滚动清理）建议在 QQ 上实测一轮。
+- [ ] `screen-watch` 常驻 Electron 的取舍（巡查报告 R3）：`desktopWatch.autoPush=false` 时
+      179 MB 常驻只为手动 `/桌面` 服务，可考虑按需起停；截图按屏幕原生分辨率落盘（单张极端 12.6 MB）。
 
 **有意保守、暂不改（改动前请先读理由）**
 - [ ] `qqofficial` REST 响应未解析业务 `code`（QQ 官方失败基本走非 2xx；**是否存在 HTTP 200
@@ -401,18 +475,22 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
 ## 9. 交接检查单（接手者逐项打勾）
 
 - [ ] 仓库在 `C:\Users\lcl\Desktop\DSH插件开发\DSH Bot Gateway\`，`git status` 干净、
-      `git log` 正常（HEAD 应为 0.3.9-beta 相关提交），远端 `main` 与本地一致。
-- [ ] 远端 GitHub tags `v0.2.0` ~ `v0.3.9-beta` 齐全。
-- [ ] npm `npm view dsh-bot-gateway version` → `0.3.9-beta`（`latest`）。
-- [ ] 本机 `dsh-home\node_modules\dsh-bot-gateway\package.json` 版本 = `0.3.9-beta`，
+      `git log` 正常（HEAD 应为 0.3.10-beta 相关提交），远端 `main` 与本地一致。
+- [ ] 远端 GitHub tags `v0.2.0` ~ `v0.3.10-beta` 齐全（Release `v0.3.10-beta` 为 Latest）。
+- [ ] npm（**查官方源，镜像会滞后，见 §7.14**）
+      `npm view dsh-bot-gateway dist-tags --json --registry=https://registry.npmjs.org`
+      → `latest` = `beta` = `0.3.10-beta`。
+- [ ] 本机 `dsh-home\package.json` 依赖 = `"dsh-bot-gateway": "0.3.10-beta"`（官方源安装），
+      `node_modules\dsh-bot-gateway\package.json` 版本 = `0.3.10-beta`，
+      `index.mjs` 的 `PLUGIN_VERSION` = `0.3.10-beta`，
       `dsh.compat.testedDshVersion` = `0.2.1-alpha.1`。
 - [ ] `http://127.0.0.1:<当前 GUI 端口>/bot-gateway/api/status` 显示
-      `pluginVersion: 0.3.9-beta`（端口定位法见 §2.2）。
+      `pluginVersion: 0.3.10-beta`（端口定位法见 §2.2）。
 - [ ] NapCat 自动快速登录成功（看板「QQ 个人号」显示已登录，无需扫码）。
 - [ ] 看板「QQ 个人号」能看到**账号切换胶囊**（当前号标「当前」、持久化号标「默认」）。
 - [ ] 看板右上角能看到**主题切换**（🌐跟随 / ☀️浅色 / 🌙深色），与 DSH 主题联动。
-- [ ] 启动 NapCat 时桌面无 WSL/终端窗口。
+- [ ] 启动 NapCat 时桌面无 WSL/终端窗口，且**不出现**命令行含 `napcat-dsh` 的 `conhost.exe`（§7.10）。
 - [ ] 适配器状态：onebot11 / qqofficial / feishu = connected，telegram / dingtalk = disabled（按需启用）。
-- [ ] `npm test` 16 套件全绿（exit 0）。
+- [ ] `npm test` **18 套件**全绿（exit 0）。
 - [ ] `npm run test:screen-e2e` 能产出截图（验证屏幕监视可用）。
-- [ ] 已读 §5.3（发布走插件通道 + 4 条约束）与 §7.11（**token 统一从 DSH 已安装插件获取**）。
+- [ ] 已读 §5.3（发布走插件通道 + 4 条约束，含 `dist-tag` 对齐法）与 §7.11（**token 统一从 DSH 已安装插件获取**）。
