@@ -261,7 +261,7 @@ npm install --registry=https://registry.npmjs.org --no-audit --no-fund --ignore-
 #    package.json  "version"
 #    index.mjs     PLUGIN_VERSION
 # 2. 测试 + 打包自检
-npm test                 # 16 套件，必须全绿
+npm test                 # 18 套件，必须全绿
 npm pack --dry-run       # 确认 desktop-capture.cjs 等文件在清单里
 # 3. 更新 CHANGELOG.md（按 Keep a Changelog，标注「适配 DSH」版本）
 # 4. git 提交 + tag + push（**用真实 tag，别在发布后移动它**）
@@ -346,7 +346,7 @@ node test/wsl-console-redirect-test.mjs    # WSL 入口重定向契约 + 静态�
 ```
 `npm test` 一键跑全部（`&&` 链，exit 0 = 全绿）。
 
-**两个不在 `npm test` 里的（按需手跑）**：
+**三个不在 `npm test` 里的（按需手跑）**：
 ```bash
 npm run test:screen-e2e     # 真实拉起 electron 捕获进程并落盘截图——验证屏幕监视是否真的能用
 npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 Alpine + 导入临时发行版，分钟级）
