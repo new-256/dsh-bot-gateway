@@ -14,7 +14,7 @@
  */
 
 /** 产品版本号（语义化版本，对外展示/发布管理用；发布时与 package.json version 同步） */
-const PLUGIN_VERSION = '0.3.9-beta';
+const PLUGIN_VERSION = '0.3.10-beta';
 
 import { Gateway } from './lib/core.js';
 import { createAdapter as createOneBotAdapter } from './lib/adapters/onebot11.js';

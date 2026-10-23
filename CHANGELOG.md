@@ -6,6 +6,56 @@
 每个版本标注**适配 DSH 版本**（该版本发布时实测通过的 DeepSeek Harness 版本；
 查询当前 DSH 版本：`dsh --version` 或看「设置 → 关于」）。
 
+## [0.3.10-beta] - 2026-10-23
+
+> **适配 DSH：0.2.1-alpha.5**
+
+> 修一个 **WSL 模式下常驻吃 0.25 个 CPU 核** 的性能缺陷（`conhost.exe --headless` 承载
+> NapCat 会话导致），并把 NapCat 控制台输出从「被丢弃」改成「落盘可查」。
+
+### 性能 / 资源
+- **WSL 模式不再用 `conhost.exe --headless` 托管会话**（P0，实测 19%~37% 单核常驻）。
+  旧实现把 `conhost --headless` 当无窗口宿主，结果 conhost 成了该会话控制台的**唯一出口**：
+  WSL 给入口 bash 分配的 pty（`/dev/pts/0`）上每一条 NapCat/QQ 日志，都要被 conhost
+  格式化进控制台屏幕缓冲区并滚动，而没有任何进程读它。CPU 与输出量成正比 —— 控制实验：
+  静默会话 30s 内 0.000s（0%）、灌流会话峰值 32.4% 单核、输出一停立刻回到 0.000s；
+  生产实测某次开机后 26.4 分钟累计 431s CPU（均值 **0.27 核**），且 `detached` 后
+  父进程（DSH 后端）退出仍在烧 —— 全机 16 个 conhost 里 99.9% 的 CPU 时间就是它一个。
+  现改为 **直接 `spawn('wsl.exe', …, { detached:true, stdio:'ignore', windowsHide:true })`**：
+  `windowsHide` 走 `CREATE_NO_WINDOW`，不弹窗、也**不创建 conhost**；`detached + unref`
+  保证父进程退出后会话继续存活（这个常驻 `wsl.exe` 同时是发行版的保活者：WSL 在没有任何
+  Windows 侧 client 时会回收发行版内进程，实测 `setsid nohup … &` 后进程会被带走）。
+  验收实测：承载该 distro 的 conhost **0 个**、托管 `wsl.exe` 40s 内 CPU 增量 0.00% 单核、
+  `MainWindowHandle=0`、常驻 6.3 MB。
+- **NapCat 入口输出落盘 + 定长轮转**：入口改为 `cd <cwd> && exec <entry> >>/var/log/napcat/console.log 2>&1`，
+  超过 8 MiB 由 `find … -size +8388608c -exec mv` 滚成 `console.log.1`（只留一代）。
+  原先 `stdio:'ignore'` 下这些输出被直接丢弃，出问题无从排查；现在可
+  `wsl -d napcat-dsh -u root -- tail -f /var/log/napcat/console.log` 查看。
+- **跨宿主命令行可移植性**：入口命令现在**不含 `$`、不含双引号**。实测 `wsl.exe … -- bash -c <cmd>`
+  这条边界上 `$` 会被提前一轮展开（`X=abc; echo L=$X` 实际输出 `L=`，`echo literal-$-sign`
+  输出 `literal-hBcsign`），双引号则会在某些宿主重解析命令行时被吃掉、把整条命令截断。
+  两者都会让入口静默失败（现象：目录建了、日志没建、`wsl.exe` 秒退），故轮转判定改用
+  不依赖变量的 `find`，`logPath` 也加了 `[/A-Za-z0-9_.-]` 白名单校验（不合规直接抛错）。
+
+### 测试
+- 新增 `test/version-consistency-test.mjs`（并入 `npm test`）：锁定四条发版不变量 ——
+  `index.mjs` 的 `PLUGIN_VERSION` 必须等于 `package.json` 的 `version`、`publishConfig.tag`
+  必须存在、CHANGELOG 必须有对应版本章节、`files` 白名单必须覆盖运行期必需文件。
+  （本版正是只改了 `package.json` 忘了 `PLUGIN_VERSION`，导致装进 `node_modules` 的包对外
+  仍自报 0.3.9-beta —— 升级看似成功、实际"看不出升没升"，这条测试就是防它复发。）
+- 新增 `test/wsl-console-redirect-test.mjs`（并入 `npm test`）：锁定「入口重定向 + 无 `$` + 无双引号 +
+  直接 spawn wsl.exe / windowsHide / detached」六条不变量，并静态守卫「不得再出现 `--headless`」；
+  `DSH_TEST_WSL=1` 时额外用发行版内 `bash -n` 校验生成的命令语法。
+- 新增 `test/wsl-console-acceptance.mjs`（`npm run test:wsl-acceptance`，真机破坏性、需 `--yes`）：
+  按生产同一套参数重启会话，验收「conhost=0 个 + 托管进程 CPU<2% 单核 + 日志在增长 + 3001/6099 在监听」。
+- 新增两个诊断脚本（不参与 `npm test`）：`test/wsl-holder-probe.mjs`（宿主对比）、
+  `test/dsh-quote-probe.mjs`（`$`/重定向归属探针）。
+
+### 升级提示
+- 升级后需**重启 DSH 后端**（插件是宿主内模块，热替换不会生效）与 NapCat 会话；重启后
+  `boot.log` 里应出现「控制台日志: /var/log/napcat/console.log」，且任务管理器里
+  不再出现命令行含 `napcat-dsh` 的 `conhost.exe`。
+
 ## [0.3.9-beta] - 2026-10-11
 
 > **适配 DSH：0.2.1-alpha.1**
