@@ -10,16 +10,17 @@
 
 **DSH Bot Gateway** 是一个 [Cordis](https://cordis.js.org/) 宿主插件，把 QQ（NapCat/OneBot v11 + QQ 官方机器人）、Telegram、飞书、钉钉接成 DSH 的**远程入口**——在聊天软件里发消息就能给 DSH 建任务/续聊/查进度/收交付物，还能 `/桌面` 实时要桌面截图。零运行时依赖，按 DSH 官方 npm 规范打包，已发布到 npm registry。
 
-**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 **`v0.3.9-beta`**（已生效，**无需再重启**；状态 API 实测确认）｜ npm `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（**滞后**，见 §7.11）。
+**当前线上状态**：DSH `0.2.1-alpha.1` ｜ 插件运行中 **`v0.3.9-beta`**（已生效，**无需再重启**；状态 API 实测确认）｜ npm `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（滞后，**不再跟踪**，见 §5.3）。
 
 > **npm 发布方式（重要）**：本机 `~/.npmrc` 里的 token 均已失效（401），且 npm 实际读的是
 > `backend\.npmrc`（`NPM_CONFIG_USERCONFIG` 覆盖，该文件无 token）→ **命令行 npm 发不出去**。
-> **可用通道是 DSH 的 `repo_push_access`**（凭据在 DSH credential storage，账号 `luchenglong`）。
+> **可用通道是 DSH 的 `repo_push_access`**（**token 由 DSH 已安装插件提供，无需手工配置凭据**）。
 > 预发布版本 npm 强制要求 tag，而该工具不暴露 `--tag` → 故在 `package.json` 里声明
 > `"publishConfig": { "tag": "latest" }`（**不可删**），让 `npm i dsh-bot-gateway`
 > （README 的写法）装到最新版。完整流程与 4 条约束见 **§5.3**。
-> **若要让 `@beta` 也指向最新版**，需在有效 token 下额外执行一次：
-> `npm dist-tag add dsh-bot-gateway@0.3.9-beta beta`。
+> **凭据来源**：以后统一从 **DSH 已安装插件**（`dsh-repo-push-access`）获取 token，
+> **不再依赖命令行 npm 凭据**，也不需要另行配置 `~/.npmrc`。
+> 因此「`beta` dist-tag 滞后」不再作为待办跟踪（见 §5.3 / §7.11）。
 
 **本版（0.3.9-beta）**：把代码审计 37 条的剩余高危项全部修完。要点：OneBot 正向 WS
 由 `0.0.0.0` + 空 token 改为自动生成随机令牌并双写（`onebot11.json` ↔
@@ -111,7 +112,7 @@
 | DSH 桌面版 | `0.2.1-alpha.1`（全部 `@deepseek-ai/*` 包同版） | 后端进程见 §2.2 |
 | 插件（运行中） | **`v0.3.9-beta`** | 状态 API 实测 `pluginVersion=0.3.9-beta`；boot.log 2026-10-11T06:18:31Z 记录同步确认。**已生效，无需再重启** |
 | GitHub | `main` = 最新提交，tags `v0.2.0` ~ `v0.3.9-beta` | 远端与本地一致 |
-| npm registry | `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（滞后） | 0.3.8/0.3.9 均已可装（0.3.8 只发到 GitHub，未进 npm） |
+| npm registry | `latest` = **`0.3.9-beta`**、`beta` = `0.3.7-beta`（滞后，**不再跟踪**，见 §5.3） | 0.3.8/0.3.9 均已可装（0.3.8 只发到 GitHub，未进 npm） |
 
 > 版本发布节奏：0.3.5 主题桥接修复 → 0.3.6 主题选择器 + 亮色层级 →
 > 0.3.7 QQ 登录页切换账号 → 0.3.8 屏幕监视根因（`%20` 伪路径）+ 安装致命 Bug +
@@ -260,9 +261,10 @@ npm pack → 在 dsh-home 执行 npm install <tgz 绝对路径> --no-proxy
    `"publishConfig": { "tag": "latest" }` 是唯一让该通道能发出预发布版本的机制。
    **删掉它 → 插件发布必然失败**（`You must specify a tag using --tag ...`）。
 2. **该工具一次只发一个 tag**（按 `publishConfig.tag`）。我们一直让 `latest` 指向最新的
-   `-beta`（README 里 `npm i dsh-bot-gateway` 不带 tag，解析的就是 `latest`），所以
-   **`beta` 标签会滞后**。要让 `@beta` 也跟上，需在**有效 token** 下额外执行一次：
-   `npm dist-tag add dsh-bot-gateway@X.Y.Z-beta beta`
+   `-beta`（README 里 `npm i dsh-bot-gateway` 不带 tag，解析的就是 `latest`），
+   因此 `beta` 标签会滞后。
+   **不再需要手工补 `dist-tag`**：凭据统一从 DSH 已安装插件通道获取，
+   **不要**再走命令行 `npm dist-tag add`。若确实需要 `@beta` 跟随，同样通过 DSH 插件通道处理。
 3. **同一个版本号不能发第二次**（E403 `cannot publish over the previously published
    versions`）。要再发必须先改版本号——**没有代码变更就不要为了"留个记录"改号发布**。
 4. **GitHub 与 npm 是一条命令里的两步**：npm 若失败，整个调用会报错（但 GitHub 那步
@@ -271,8 +273,7 @@ npm pack → 在 dsh-home 执行 npm install <tgz 绝对路径> --no-proxy
 
 > ⚠️ 不要把 npm token 写进仓库，也不要指望 `backend\.npmrc`——它是 DSH 的
 > `NPM_CONFIG_USERCONFIG`，里面只有 registry/cache/prefix（**无 token**）。
-> 真正可用的 npm 凭据在 **DSH credential storage**（账号 `luchenglong`），
-> 仅 `repo_push_access` 通道能复用。
+> **token 一律从 DSH 已安装插件（`dsh-repo-push-access`）获取**，不要手工配置 npm 凭据。
 
 ---
 
@@ -349,9 +350,9 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
       其中 `npm_m2AZ…` 因等号旁有空格躲过脱敏、**已在聊天记录中出现，建议吊销**。
     - npm 在本机实际读的是 **`...\backend\.npmrc`**（DSH 设了 `NPM_CONFIG_USERCONFIG`
       覆盖了 `~/.npmrc`），而该文件里**只有 registry/cache/prefix，没有 token**。
-    - 因此**命令行 `npm publish` / `npm dist-tag` 均不可用**。可用通道是 DSH 的
-      `repo_push_access`（凭据在 DSH credential storage，账号 `luchenglong`）。
-    - 副作用：`beta` dist-tag 无法用命令行更新（需要有效 token），见 §5.3 约束 2。
+    - 因此**命令行 `npm publish` / `npm dist-tag` 均不可用**。
+    - **既定做法：token 与发布统一通过 DSH 已安装插件（`dsh-repo-push-access`）获取/执行**，
+      不要手工配置或补发命令行凭据。`beta` dist-tag 滞后**不再作为待办跟踪**（见 §5.3 约束 2）。
 12. **`repo_push_access` 插件（`dsh-repo-push-access`）被安装了两份**：
     `@local/repo-push-access` 与 `dsh-repo-push-access`，两者都是 junction、指向同一份源码
     （`…\DSH插件开发\git推送管理\repo-push-access`），rowId/moduleName 也相同。功能上无害
@@ -368,8 +369,6 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
 ## 8. 后续路线（backlog）
 
 **待验证（改动已在线上，但没人肉眼确认过）**
-- [ ] **`@beta` dist-tag 滞后**：npm `beta` 仍指 `0.3.7-beta`（不含 0.3.8/0.3.9 的安全修复）。
-      需一次 `npm dist-tag add dsh-bot-gateway@0.3.9-beta beta`（**需有效 token**，见 §7.11）。
 - [ ] **OneBot 访问令牌首次生效**：需重启 NapCat 后才由「空令牌接受」转为「校验令牌」。
       重启后确认 onebot11 仍 `connected`（若连不上，检查两侧 token 是否一致）。
 - [ ] 0.3.9-beta 运行中，**看板观感与账号切换**（`/桌面`、切换账号胶囊）建议肉眼过一遍。
@@ -416,4 +415,4 @@ npm run test:wsl-slowpath   # 无 Docker 的 WSL 慢路径安装（联网下载 
 - [ ] 适配器状态：onebot11 / qqofficial / feishu = connected，telegram / dingtalk = disabled（按需启用）。
 - [ ] `npm test` 16 套件全绿（exit 0）。
 - [ ] `npm run test:screen-e2e` 能产出截图（验证屏幕监视可用）。
-- [ ] 已读 §5.3（发布走插件通道 + 4 条约束）与 §7.11（命令行 npm 凭据失效）。
+- [ ] 已读 §5.3（发布走插件通道 + 4 条约束）与 §7.11（**token 统一从 DSH 已安装插件获取**）。
